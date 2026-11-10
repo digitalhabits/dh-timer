@@ -1,0 +1,25 @@
+{
+  "name": "digital-habits-timer",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.14.4",
+  "type": "module",
+  "description": "Digital Habits: Timer — one small timer window that floats above every other window.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/digitalhabits/dh-timer.git"
+  },
+  "scripts": {
+    "dev": "vite --port 3476",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7"
+  }
+}

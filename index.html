@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Digital Habits: Timer</title>
+  </head>
+  <body>
+    <div id="note" class="note">
+      <button id="close" class="close" type="button" aria-label="Close timer" title="Close (⌘Q)">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
+      </button>
+      <div class="face">
+        <button id="time" class="time" type="button" title="Click to set the time">25:00</button>
+        <input id="time-input" class="time time-input" type="text" inputmode="numeric"
+          spellcheck="false" autocomplete="off" aria-label="Set the time" hidden />
+      </div>
+      <div class="controls">
+        <button id="reset" class="ctl" type="button" aria-label="Reset" title="Reset (R)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+        </button>
+        <button id="play" class="ctl play" type="button" aria-label="Start" title="Start / pause (Space)">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z" /></svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+        </button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

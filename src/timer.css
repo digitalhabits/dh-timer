@@ -1,0 +1,275 @@
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: block;
+  src: url("./fonts/SchibstedGrotesk-Variable-latin.woff2") format("woff2");
+}
+
+:root {
+  --ink: #1b3d4a;
+  --ink-soft: #47616a;
+  --accent: #005d53;
+  --well: #f2e79e;
+  --well-border: rgba(120, 100, 35, 0.28);
+  --button: rgba(255, 254, 245, 0.88);
+  --button-hover: #ffffff;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  /* The window is clear: only the note shows. */
+  background: transparent;
+  font-family: "Schibsted Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* The same sticky note as the To-Do focus window. */
+.note {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #fffbd4 0%, #fff6b6 100%);
+  border: 1px solid rgba(190, 165, 60, 0.3);
+  border-radius: 8px;
+  overflow: hidden;
+  /* The time grows with the note (cqw, cqh). */
+  container-type: size;
+}
+
+/* macOS: the window is clear and has no shadow of its own (lib.rs). The note
+   sits inside it with room for its shadow, mostly below. */
+html.note-room .note {
+  inset: 4px 10px 16px;
+  box-shadow:
+    0 1px 1px rgba(90, 72, 10, 0.08),
+    0 3px 6px -1px rgba(90, 72, 10, 0.14),
+    0 9px 14px -6px rgba(90, 72, 10, 0.24);
+}
+
+.face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  /* The time gets smaller and moves up when the controls show. */
+  transition: transform 0.18s ease;
+}
+
+.time {
+  font: inherit;
+  /* The note's height sets the size. The width only limits it when the
+     digits would touch the sides: main.ts measures the digits and sets
+     --em-wide, their width in em. */
+  font-size: clamp(16px, min(68cqh, calc(94cqw / var(--em-wide, 3.3))), 320px);
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--ink);
+  background: none;
+  border: none;
+  border-radius: 8px;
+  padding: 0 0.08em;
+  margin: 0;
+  cursor: text;
+  transition: background 0.15s ease, color 0.3s ease;
+}
+
+button.time:hover {
+  background: rgba(27, 61, 74, 0.06);
+}
+
+.time-input {
+  /* Looks like the time itself: no box, only a caret and a thin line. */
+  /* main.ts sets the width to the text, so the line is only under it. */
+  width: 5ch;
+  max-width: 100%;
+  height: 1.08em;
+  padding: 0;
+  text-align: center;
+  background: transparent;
+  outline: none;
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 var(--accent);
+  caret-color: var(--accent);
+  color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.time-input::selection {
+  background: rgba(0, 93, 83, 0.18);
+}
+
+.time-input.invalid {
+  box-shadow: inset 0 -2px 0 #c0392b;
+  animation: shake 0.3s ease;
+}
+
+@keyframes shake {
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* Paused part-way: the time is a little softer than when it runs. */
+.note:not(.running):not(.done) .time {
+  color: var(--ink-soft);
+}
+
+/* Time is up: the note glows until it is reset or started again. */
+.note.done {
+  animation: glow 1.4s ease-in-out infinite;
+}
+.note.done .time {
+  color: var(--accent);
+}
+
+@keyframes glow {
+  0%, 100% { background: linear-gradient(180deg, #fffbd4 0%, #fff6b6 100%); }
+  50% { background: linear-gradient(180deg, #fff3a0 0%, #ffe46b 100%); }
+}
+
+/* --- Controls: only while the pointer is on the note -------------------- */
+
+.controls,
+.close {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.note:hover .controls,
+.note:hover .close,
+.note:focus-within .controls,
+.note:focus-within .close {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* No room under the time in a short note: the controls sit on top of it. */
+.controls {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 3px;
+  padding: 2px;
+  background: var(--well);
+  border: 1px solid var(--well-border);
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(27, 61, 74, 0.08);
+}
+
+.note:hover .face,
+.note:focus-within .face {
+  transform: translateY(-20cqh) scale(0.6);
+}
+.note.editing .face {
+  transform: none;
+}
+.note.editing .controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ctl {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--button);
+  color: var(--ink);
+  cursor: pointer;
+}
+.ctl:hover,
+.ctl:focus-visible {
+  background: var(--button-hover);
+}
+.ctl:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ctl:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ctl svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ctl.play svg {
+  fill: currentColor;
+}
+.ctl.play .icon-pause {
+  fill: none;
+  stroke-width: 3;
+}
+.ctl.play .icon-pause,
+.ctl.play.is-running .icon-play {
+  display: none;
+}
+.ctl.play.is-running .icon-pause {
+  display: block;
+}
+
+/* Close: where the red window button would be. */
+.close {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(120, 100, 35, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 254, 245, 0.7);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.close:hover {
+  background: #ff5f57;
+  border-color: #e0443e;
+  color: #4d0000;
+}
+.close svg {
+  width: 8px;
+  height: 8px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* Strips on the note's edges that resize the window (main.ts). Above the
+   note, so the edge wins over the drag that moves the window. */
+.resize-edge {
+  position: fixed;
+  z-index: 50;
+}

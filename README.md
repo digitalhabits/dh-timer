@@ -1,0 +1,43 @@
+# DH Timer
+
+One small timer that floats above every other window. The app has one
+window: a sticky note with a countdown. It has no title bar and no other
+windows.
+
+## Use
+
+- Move the pointer onto the note to show the controls.
+- Click the time to set it. Type `25`, `25:30`, `1:30:00` or `1h 30m`.
+- Push Enter to save the time and start. Push Esc to cancel.
+- Push Space to start or pause. Push R to reset.
+- Drag the note from any point to move it.
+- Drag the left, right or bottom edge, or a lower corner, to resize it.
+- Click the round button at the top left, or push ⌘Q, to quit.
+
+The height of the note sets the size of the digits. A narrower note has less
+room at the sides. The digits get smaller only when they touch the sides.
+
+When the time is up, the app plays a chime and the note glows. The app keeps
+the last time that you set.
+
+## Commands
+
+1. Run `pnpm install` once.
+2. Run `pnpm app:dev` to open the app with live reload.
+3. Run `pnpm app:build` to build the app.
+
+The built app is in `src-tauri/target/release/bundle/macos/DH Timer.app`.
+
+## How it works
+
+- The page is plain TypeScript in `src/main.ts`, with no framework.
+- The Rust shell is in `src-tauri/src/lib.rs`.
+- On macOS the window is an NSPanel, as the To-Do focus window. It floats
+  above full-screen apps and shows on every Space.
+- On Windows and Linux the window is a plain always-on-top window.
+- The window cannot be closed on its own. Quit the app to close it.
+
+## Font
+
+The note uses Schibsted Grotesk, under the SIL Open Font License
+(`src/fonts/OFL.txt`).
