@@ -17,7 +17,7 @@ const isMac = /^Mac/.test(navigator.platform);
 // note's shadow (timer.css). Other systems draw the window edge themselves.
 if (isMac && tauri) document.documentElement.classList.add("note-room");
 
-const DEFAULT_MS = 25 * 60_000;
+const DEFAULT_MS = 10 * 60_000;
 const MAX_MS = 24 * 3_600_000 - 1_000;
 const DURATION_KEY = "timer.duration-ms";
 
