@@ -13,12 +13,15 @@ windows.
 - Drag the note from any point to move it.
 - Drag the left, right or bottom edge, or a lower corner, to resize it.
 - Click the round button at the top left, or push ⌘Q, to quit.
+- Click the gear at the top right, or push ⌘,, to set the default time.
+  The timer shows the default each time the app opens. It starts at 10
+  minutes.
 
 The height of the note sets the size of the digits. A narrower note has less
 room at the sides. The digits get smaller only when they touch the sides.
 
-When the time is up, the app plays a chime and the note glows. The app keeps
-the last time that you set.
+When the time is up, the app plays a chime and the note glows. A time that
+you type is kept until you quit. Reset goes back to it.
 
 ## Commands
 

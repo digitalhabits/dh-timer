@@ -147,16 +147,16 @@ button.time:hover {
 /* --- Controls: only while the pointer is on the note -------------------- */
 
 .controls,
-.close {
+.corner {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease;
 }
 
 .note:hover .controls,
-.note:hover .close,
+.note:hover .corner,
 .note:focus-within .controls,
-.note:focus-within .close {
+.note:focus-within .corner {
   opacity: 1;
   pointer-events: auto;
 }
@@ -180,8 +180,16 @@ button.time:hover {
 .note:focus-within .face {
   transform: translateY(-20cqh) scale(0.6);
 }
-.note.editing .face {
+.note.editing .face,
+.note.idle .face {
   transform: none;
+}
+/* The window lost focus (main.ts): hide the controls at once. */
+.note.idle .controls,
+.note.idle .corner {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
 }
 .note.editing .controls {
   opacity: 0;
@@ -205,7 +213,8 @@ button.time:hover {
   background: var(--button-hover);
 }
 .ctl:focus-visible,
-.close:focus-visible {
+.corner:focus-visible,
+.settings-save:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -237,34 +246,126 @@ button.time:hover {
   display: block;
 }
 
-/* Close: where the red window button would be. */
-.close {
+/* Close and settings: bare icons in the top corners, no circle. */
+.corner {
   position: absolute;
-  top: 6px;
-  left: 6px;
-  width: 14px;
-  height: 14px;
+  top: 3px;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
   padding: 0;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(120, 100, 35, 0.35);
-  border-radius: 999px;
-  background: rgba(255, 254, 245, 0.7);
+  border: none;
+  border-radius: 6px;
+  background: none;
   color: var(--ink-soft);
   cursor: pointer;
 }
-.close:hover {
-  background: #ff5f57;
-  border-color: #e0443e;
-  color: #4d0000;
-}
-.close svg {
-  width: 8px;
-  height: 8px;
+.corner svg {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Close: where the red window button would be. Red on hover. */
+.close {
+  left: 3px;
+}
+.close:hover {
+  color: #d93a32;
+}
+.close svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1;
+}
+
+.settings-button {
+  right: 3px;
+}
+.settings-button:hover,
+.settings-button[aria-expanded="true"] {
+  color: var(--ink);
+}
+.settings-button svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
+/* --- Settings: a panel over the whole note ------------------------------ */
+
+.settings {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  gap: 6px 8px;
+  padding: 18px 10px 8px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+.settings[hidden] {
+  display: none;
+}
+
+/* The panel takes the place of the time and the controls. */
+.note.settings-open .face,
+.note.settings-open .controls {
+  visibility: hidden;
+}
+
+.settings-input {
+  width: 7ch;
+  height: 24px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--ink);
+  background: var(--button);
+  border: 1px solid var(--well-border);
+  border-radius: 6px;
+  outline: none;
+  caret-color: var(--accent);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.settings-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(0, 93, 83, 0.15);
+}
+.settings-input::selection {
+  background: rgba(0, 93, 83, 0.18);
+}
+.settings-input.invalid {
+  border-color: #c0392b;
+  animation: shake 0.3s ease;
+}
+
+.settings-save {
+  height: 24px;
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 560;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.settings-save:hover {
+  background: #004a42;
 }
 
 /* Strips on the note's edges that resize the window (main.ts). Above the

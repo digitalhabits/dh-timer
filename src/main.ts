@@ -17,9 +17,12 @@ const isMac = /^Mac/.test(navigator.platform);
 // note's shadow (timer.css). Other systems draw the window edge themselves.
 if (isMac && tauri) document.documentElement.classList.add("note-room");
 
-const DEFAULT_MS = 10 * 60_000;
+/** The default time until one is chosen in the settings. */
+const FALLBACK_MS = 10 * 60_000;
 const MAX_MS = 24 * 3_600_000 - 1_000;
-const DURATION_KEY = "timer.duration-ms";
+const DEFAULT_KEY = "timer.default-ms";
+/** Earlier versions kept the last time typed here. The default replaces it. */
+const OLD_DURATION_KEY = "timer.duration-ms";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const note = $<HTMLDivElement>("note");
@@ -28,18 +31,25 @@ const timeInput = $<HTMLInputElement>("time-input");
 const playButton = $<HTMLButtonElement>("play");
 const resetButton = $<HTMLButtonElement>("reset");
 const closeButton = $<HTMLButtonElement>("close");
+const settingsButton = $<HTMLButtonElement>("settings-button");
+const settingsForm = $<HTMLFormElement>("settings");
+const defaultInput = $<HTMLInputElement>("default-input");
 
-function readSavedDuration(): number {
+function readDefault(): number {
   try {
-    const saved = Number(localStorage.getItem(DURATION_KEY));
+    localStorage.removeItem(OLD_DURATION_KEY);
+    const saved = Number(localStorage.getItem(DEFAULT_KEY));
     if (Number.isFinite(saved) && saved > 0) return Math.min(saved, MAX_MS);
   } catch {
-    /* No storage: use the default. */
+    /* No storage: use the fallback. */
   }
-  return DEFAULT_MS;
+  return FALLBACK_MS;
 }
 
-let durationMs = readSavedDuration();
+/** What the timer shows each time the app opens. Set in the settings. */
+let defaultMs = readDefault();
+/** What Reset goes back to: the default, or the last time typed. */
+let durationMs = defaultMs;
 /** Time left while paused. */
 let remainingMs = durationMs;
 /** Set while the timer runs: the moment it reaches zero. */
@@ -107,140 +117,7 @@ function render() {
 
 function tick() {
   if (endsAt !== null && Date.now() >= endsAt) finish();
-  // --- Resize from the note's edges ---------------------------------------
-
-/**
- * On macOS the window is clear and a little bigger than the note, so the
- * window's own edge, where macOS offers to resize, is out in clear air.
- * Strips along the note's left, right and bottom edges, and its lower
- * corners, resize the window from the page instead. Tauri cannot hand a
- * press in the page to the system resize on macOS. This is the same as the
- * To-Do focus window.
- */
-type Bounds = { x: number; y: number; width: number; height: number };
-type Edge = { x: "left" | "right" | null; y: "bottom" | null };
-
-/** How far a strip reaches either side of the note's edge, in px. */
-const REACH = 4;
-/** The note's place in the window (timer.css), and the size limits (lib.rs). */
-const ROOM = isMac ? { top: 4, side: 10, bottom: 16 } : { top: 0, side: 0, bottom: 0 };
-const EXTRA = isMac ? { w: 20, h: 20 } : { w: 0, h: 0 };
-const LIMITS = {
-  minWidth: 120 + EXTRA.w,
-  maxWidth: 900 + EXTRA.w,
-  minHeight: 60 + EXTRA.h,
-  maxHeight: 520 + EXTRA.h,
-};
-
-async function readBounds(): Promise<Bounds | null> {
-  if (!tauri) return null;
-  const invoke = tauri.core.invoke;
-  const [size, pos, scale] = (await Promise.all([
-    invoke("plugin:window|inner_size"),
-    invoke("plugin:window|outer_position"),
-    invoke("plugin:window|scale_factor"),
-  ])) as [{ width: number; height: number }, { x: number; y: number }, number];
-  const k = scale || 1;
-  return { x: pos.x / k, y: pos.y / k, width: size.width / k, height: size.height / k };
-}
-
-async function setBounds(b: Bounds, move: boolean) {
-  if (!tauri) return;
-  const invoke = tauri.core.invoke;
-  // Both at once: one after the other, the far edge jumps for a frame.
-  await Promise.all([
-    move
-      ? invoke("plugin:window|set_position", { value: { Logical: { x: b.x, y: b.y } } })
-      : Promise.resolve(),
-    invoke("plugin:window|set_size", { value: { Logical: { width: b.width, height: b.height } } }),
-  ]);
-}
-
-const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)));
-
-function resized(start: Bounds, edge: Edge, dx: number, dy: number): Bounds {
-  let { x, width, height } = start;
-  if (edge.x) {
-    const w = edge.x === "right" ? start.width + dx : start.width - dx;
-    width = clamp(w, LIMITS.minWidth, LIMITS.maxWidth);
-    // The left edge moves the window too, so the right edge stays put.
-    if (edge.x === "left") x = start.x + (start.width - width);
-  }
-  if (edge.y) height = clamp(start.height + dy, LIMITS.minHeight, LIMITS.maxHeight);
-  return { x, y: start.y, width, height };
-}
-
-const px = (n: number) => `${n}px`;
-const STRIPS: { edge: Edge; cursor: string; style: Partial<CSSStyleDeclaration> }[] = [
-  {
-    edge: { x: "left", y: null },
-    cursor: "ew-resize",
-    style: { left: px(ROOM.side - REACH), top: px(ROOM.top), bottom: px(ROOM.bottom + REACH), width: px(REACH * 2) },
-  },
-  {
-    edge: { x: "right", y: null },
-    cursor: "ew-resize",
-    style: { right: px(ROOM.side - REACH), top: px(ROOM.top), bottom: px(ROOM.bottom + REACH), width: px(REACH * 2) },
-  },
-  {
-    edge: { x: null, y: "bottom" },
-    cursor: "ns-resize",
-    style: { left: px(ROOM.side + REACH), right: px(ROOM.side + REACH), bottom: px(ROOM.bottom - REACH), height: px(REACH * 2) },
-  },
-  {
-    edge: { x: "left", y: "bottom" },
-    cursor: "nesw-resize",
-    style: { left: px(ROOM.side - REACH), bottom: px(ROOM.bottom - REACH), width: px(REACH * 2), height: px(REACH * 2) },
-  },
-  {
-    edge: { x: "right", y: "bottom" },
-    cursor: "nwse-resize",
-    style: { right: px(ROOM.side - REACH), bottom: px(ROOM.bottom - REACH), width: px(REACH * 2), height: px(REACH * 2) },
-  },
-];
-
-function addResizeStrip(edge: Edge, cursor: string, style: Partial<CSSStyleDeclaration>) {
-  const el = document.createElement("div");
-  el.className = "resize-edge";
-  el.setAttribute("aria-hidden", "true");
-  Object.assign(el.style, style, { cursor });
-  document.body.append(el);
-
-  let drag: { x0: number; y0: number; start: Bounds } | null = null;
-  let frame = 0;
-  let delta = { dx: 0, dy: 0 };
-
-  el.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const { pointerId, screenX, screenY } = e;
-    el.setPointerCapture(pointerId);
-    void readBounds().then((start) => {
-      if (start && el.hasPointerCapture(pointerId)) drag = { x0: screenX, y0: screenY, start };
-    });
-  });
-  el.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    delta = { dx: e.screenX - drag.x0, dy: e.screenY - drag.y0 };
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (!drag) return;
-      void setBounds(resized(drag.start, edge, delta.dx, delta.dy), edge.x === "left").catch(() => {});
-    });
-  });
-  const end = (e: PointerEvent) => {
-    drag = null;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-  };
-  el.addEventListener("pointerup", end);
-  el.addEventListener("pointercancel", end);
-}
-
-if (tauri) STRIPS.forEach((s) => addResizeStrip(s.edge, s.cursor, s.style));
-
-render();
+  render();
 }
 
 function start() {
@@ -251,140 +128,7 @@ function start() {
   }
   endsAt = Date.now() + remainingMs;
   ticker = window.setInterval(tick, 200);
-  // --- Resize from the note's edges ---------------------------------------
-
-/**
- * On macOS the window is clear and a little bigger than the note, so the
- * window's own edge, where macOS offers to resize, is out in clear air.
- * Strips along the note's left, right and bottom edges, and its lower
- * corners, resize the window from the page instead. Tauri cannot hand a
- * press in the page to the system resize on macOS. This is the same as the
- * To-Do focus window.
- */
-type Bounds = { x: number; y: number; width: number; height: number };
-type Edge = { x: "left" | "right" | null; y: "bottom" | null };
-
-/** How far a strip reaches either side of the note's edge, in px. */
-const REACH = 4;
-/** The note's place in the window (timer.css), and the size limits (lib.rs). */
-const ROOM = isMac ? { top: 4, side: 10, bottom: 16 } : { top: 0, side: 0, bottom: 0 };
-const EXTRA = isMac ? { w: 20, h: 20 } : { w: 0, h: 0 };
-const LIMITS = {
-  minWidth: 120 + EXTRA.w,
-  maxWidth: 900 + EXTRA.w,
-  minHeight: 60 + EXTRA.h,
-  maxHeight: 520 + EXTRA.h,
-};
-
-async function readBounds(): Promise<Bounds | null> {
-  if (!tauri) return null;
-  const invoke = tauri.core.invoke;
-  const [size, pos, scale] = (await Promise.all([
-    invoke("plugin:window|inner_size"),
-    invoke("plugin:window|outer_position"),
-    invoke("plugin:window|scale_factor"),
-  ])) as [{ width: number; height: number }, { x: number; y: number }, number];
-  const k = scale || 1;
-  return { x: pos.x / k, y: pos.y / k, width: size.width / k, height: size.height / k };
-}
-
-async function setBounds(b: Bounds, move: boolean) {
-  if (!tauri) return;
-  const invoke = tauri.core.invoke;
-  // Both at once: one after the other, the far edge jumps for a frame.
-  await Promise.all([
-    move
-      ? invoke("plugin:window|set_position", { value: { Logical: { x: b.x, y: b.y } } })
-      : Promise.resolve(),
-    invoke("plugin:window|set_size", { value: { Logical: { width: b.width, height: b.height } } }),
-  ]);
-}
-
-const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)));
-
-function resized(start: Bounds, edge: Edge, dx: number, dy: number): Bounds {
-  let { x, width, height } = start;
-  if (edge.x) {
-    const w = edge.x === "right" ? start.width + dx : start.width - dx;
-    width = clamp(w, LIMITS.minWidth, LIMITS.maxWidth);
-    // The left edge moves the window too, so the right edge stays put.
-    if (edge.x === "left") x = start.x + (start.width - width);
-  }
-  if (edge.y) height = clamp(start.height + dy, LIMITS.minHeight, LIMITS.maxHeight);
-  return { x, y: start.y, width, height };
-}
-
-const px = (n: number) => `${n}px`;
-const STRIPS: { edge: Edge; cursor: string; style: Partial<CSSStyleDeclaration> }[] = [
-  {
-    edge: { x: "left", y: null },
-    cursor: "ew-resize",
-    style: { left: px(ROOM.side - REACH), top: px(ROOM.top), bottom: px(ROOM.bottom + REACH), width: px(REACH * 2) },
-  },
-  {
-    edge: { x: "right", y: null },
-    cursor: "ew-resize",
-    style: { right: px(ROOM.side - REACH), top: px(ROOM.top), bottom: px(ROOM.bottom + REACH), width: px(REACH * 2) },
-  },
-  {
-    edge: { x: null, y: "bottom" },
-    cursor: "ns-resize",
-    style: { left: px(ROOM.side + REACH), right: px(ROOM.side + REACH), bottom: px(ROOM.bottom - REACH), height: px(REACH * 2) },
-  },
-  {
-    edge: { x: "left", y: "bottom" },
-    cursor: "nesw-resize",
-    style: { left: px(ROOM.side - REACH), bottom: px(ROOM.bottom - REACH), width: px(REACH * 2), height: px(REACH * 2) },
-  },
-  {
-    edge: { x: "right", y: "bottom" },
-    cursor: "nwse-resize",
-    style: { right: px(ROOM.side - REACH), bottom: px(ROOM.bottom - REACH), width: px(REACH * 2), height: px(REACH * 2) },
-  },
-];
-
-function addResizeStrip(edge: Edge, cursor: string, style: Partial<CSSStyleDeclaration>) {
-  const el = document.createElement("div");
-  el.className = "resize-edge";
-  el.setAttribute("aria-hidden", "true");
-  Object.assign(el.style, style, { cursor });
-  document.body.append(el);
-
-  let drag: { x0: number; y0: number; start: Bounds } | null = null;
-  let frame = 0;
-  let delta = { dx: 0, dy: 0 };
-
-  el.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const { pointerId, screenX, screenY } = e;
-    el.setPointerCapture(pointerId);
-    void readBounds().then((start) => {
-      if (start && el.hasPointerCapture(pointerId)) drag = { x0: screenX, y0: screenY, start };
-    });
-  });
-  el.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    delta = { dx: e.screenX - drag.x0, dy: e.screenY - drag.y0 };
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (!drag) return;
-      void setBounds(resized(drag.start, edge, delta.dx, delta.dy), edge.x === "left").catch(() => {});
-    });
-  });
-  const end = (e: PointerEvent) => {
-    drag = null;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-  };
-  el.addEventListener("pointerup", end);
-  el.addEventListener("pointercancel", end);
-}
-
-if (tauri) STRIPS.forEach((s) => addResizeStrip(s.edge, s.cursor, s.style));
-
-render();
+  render();
 }
 
 function pause() {
@@ -392,140 +136,7 @@ function pause() {
   remainingMs = leftNow();
   endsAt = null;
   stopTicker();
-  // --- Resize from the note's edges ---------------------------------------
-
-/**
- * On macOS the window is clear and a little bigger than the note, so the
- * window's own edge, where macOS offers to resize, is out in clear air.
- * Strips along the note's left, right and bottom edges, and its lower
- * corners, resize the window from the page instead. Tauri cannot hand a
- * press in the page to the system resize on macOS. This is the same as the
- * To-Do focus window.
- */
-type Bounds = { x: number; y: number; width: number; height: number };
-type Edge = { x: "left" | "right" | null; y: "bottom" | null };
-
-/** How far a strip reaches either side of the note's edge, in px. */
-const REACH = 4;
-/** The note's place in the window (timer.css), and the size limits (lib.rs). */
-const ROOM = isMac ? { top: 4, side: 10, bottom: 16 } : { top: 0, side: 0, bottom: 0 };
-const EXTRA = isMac ? { w: 20, h: 20 } : { w: 0, h: 0 };
-const LIMITS = {
-  minWidth: 120 + EXTRA.w,
-  maxWidth: 900 + EXTRA.w,
-  minHeight: 60 + EXTRA.h,
-  maxHeight: 520 + EXTRA.h,
-};
-
-async function readBounds(): Promise<Bounds | null> {
-  if (!tauri) return null;
-  const invoke = tauri.core.invoke;
-  const [size, pos, scale] = (await Promise.all([
-    invoke("plugin:window|inner_size"),
-    invoke("plugin:window|outer_position"),
-    invoke("plugin:window|scale_factor"),
-  ])) as [{ width: number; height: number }, { x: number; y: number }, number];
-  const k = scale || 1;
-  return { x: pos.x / k, y: pos.y / k, width: size.width / k, height: size.height / k };
-}
-
-async function setBounds(b: Bounds, move: boolean) {
-  if (!tauri) return;
-  const invoke = tauri.core.invoke;
-  // Both at once: one after the other, the far edge jumps for a frame.
-  await Promise.all([
-    move
-      ? invoke("plugin:window|set_position", { value: { Logical: { x: b.x, y: b.y } } })
-      : Promise.resolve(),
-    invoke("plugin:window|set_size", { value: { Logical: { width: b.width, height: b.height } } }),
-  ]);
-}
-
-const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)));
-
-function resized(start: Bounds, edge: Edge, dx: number, dy: number): Bounds {
-  let { x, width, height } = start;
-  if (edge.x) {
-    const w = edge.x === "right" ? start.width + dx : start.width - dx;
-    width = clamp(w, LIMITS.minWidth, LIMITS.maxWidth);
-    // The left edge moves the window too, so the right edge stays put.
-    if (edge.x === "left") x = start.x + (start.width - width);
-  }
-  if (edge.y) height = clamp(start.height + dy, LIMITS.minHeight, LIMITS.maxHeight);
-  return { x, y: start.y, width, height };
-}
-
-const px = (n: number) => `${n}px`;
-const STRIPS: { edge: Edge; cursor: string; style: Partial<CSSStyleDeclaration> }[] = [
-  {
-    edge: { x: "left", y: null },
-    cursor: "ew-resize",
-    style: { left: px(ROOM.side - REACH), top: px(ROOM.top), bottom: px(ROOM.bottom + REACH), width: px(REACH * 2) },
-  },
-  {
-    edge: { x: "right", y: null },
-    cursor: "ew-resize",
-    style: { right: px(ROOM.side - REACH), top: px(ROOM.top), bottom: px(ROOM.bottom + REACH), width: px(REACH * 2) },
-  },
-  {
-    edge: { x: null, y: "bottom" },
-    cursor: "ns-resize",
-    style: { left: px(ROOM.side + REACH), right: px(ROOM.side + REACH), bottom: px(ROOM.bottom - REACH), height: px(REACH * 2) },
-  },
-  {
-    edge: { x: "left", y: "bottom" },
-    cursor: "nesw-resize",
-    style: { left: px(ROOM.side - REACH), bottom: px(ROOM.bottom - REACH), width: px(REACH * 2), height: px(REACH * 2) },
-  },
-  {
-    edge: { x: "right", y: "bottom" },
-    cursor: "nwse-resize",
-    style: { right: px(ROOM.side - REACH), bottom: px(ROOM.bottom - REACH), width: px(REACH * 2), height: px(REACH * 2) },
-  },
-];
-
-function addResizeStrip(edge: Edge, cursor: string, style: Partial<CSSStyleDeclaration>) {
-  const el = document.createElement("div");
-  el.className = "resize-edge";
-  el.setAttribute("aria-hidden", "true");
-  Object.assign(el.style, style, { cursor });
-  document.body.append(el);
-
-  let drag: { x0: number; y0: number; start: Bounds } | null = null;
-  let frame = 0;
-  let delta = { dx: 0, dy: 0 };
-
-  el.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const { pointerId, screenX, screenY } = e;
-    el.setPointerCapture(pointerId);
-    void readBounds().then((start) => {
-      if (start && el.hasPointerCapture(pointerId)) drag = { x0: screenX, y0: screenY, start };
-    });
-  });
-  el.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    delta = { dx: e.screenX - drag.x0, dy: e.screenY - drag.y0 };
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (!drag) return;
-      void setBounds(resized(drag.start, edge, delta.dx, delta.dy), edge.x === "left").catch(() => {});
-    });
-  });
-  const end = (e: PointerEvent) => {
-    drag = null;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-  };
-  el.addEventListener("pointerup", end);
-  el.addEventListener("pointercancel", end);
-}
-
-if (tauri) STRIPS.forEach((s) => addResizeStrip(s.edge, s.cursor, s.style));
-
-render();
+  render();
 }
 
 function reset() {
@@ -533,140 +144,7 @@ function reset() {
   stopTicker();
   remainingMs = durationMs;
   done = false;
-  // --- Resize from the note's edges ---------------------------------------
-
-/**
- * On macOS the window is clear and a little bigger than the note, so the
- * window's own edge, where macOS offers to resize, is out in clear air.
- * Strips along the note's left, right and bottom edges, and its lower
- * corners, resize the window from the page instead. Tauri cannot hand a
- * press in the page to the system resize on macOS. This is the same as the
- * To-Do focus window.
- */
-type Bounds = { x: number; y: number; width: number; height: number };
-type Edge = { x: "left" | "right" | null; y: "bottom" | null };
-
-/** How far a strip reaches either side of the note's edge, in px. */
-const REACH = 4;
-/** The note's place in the window (timer.css), and the size limits (lib.rs). */
-const ROOM = isMac ? { top: 4, side: 10, bottom: 16 } : { top: 0, side: 0, bottom: 0 };
-const EXTRA = isMac ? { w: 20, h: 20 } : { w: 0, h: 0 };
-const LIMITS = {
-  minWidth: 120 + EXTRA.w,
-  maxWidth: 900 + EXTRA.w,
-  minHeight: 60 + EXTRA.h,
-  maxHeight: 520 + EXTRA.h,
-};
-
-async function readBounds(): Promise<Bounds | null> {
-  if (!tauri) return null;
-  const invoke = tauri.core.invoke;
-  const [size, pos, scale] = (await Promise.all([
-    invoke("plugin:window|inner_size"),
-    invoke("plugin:window|outer_position"),
-    invoke("plugin:window|scale_factor"),
-  ])) as [{ width: number; height: number }, { x: number; y: number }, number];
-  const k = scale || 1;
-  return { x: pos.x / k, y: pos.y / k, width: size.width / k, height: size.height / k };
-}
-
-async function setBounds(b: Bounds, move: boolean) {
-  if (!tauri) return;
-  const invoke = tauri.core.invoke;
-  // Both at once: one after the other, the far edge jumps for a frame.
-  await Promise.all([
-    move
-      ? invoke("plugin:window|set_position", { value: { Logical: { x: b.x, y: b.y } } })
-      : Promise.resolve(),
-    invoke("plugin:window|set_size", { value: { Logical: { width: b.width, height: b.height } } }),
-  ]);
-}
-
-const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)));
-
-function resized(start: Bounds, edge: Edge, dx: number, dy: number): Bounds {
-  let { x, width, height } = start;
-  if (edge.x) {
-    const w = edge.x === "right" ? start.width + dx : start.width - dx;
-    width = clamp(w, LIMITS.minWidth, LIMITS.maxWidth);
-    // The left edge moves the window too, so the right edge stays put.
-    if (edge.x === "left") x = start.x + (start.width - width);
-  }
-  if (edge.y) height = clamp(start.height + dy, LIMITS.minHeight, LIMITS.maxHeight);
-  return { x, y: start.y, width, height };
-}
-
-const px = (n: number) => `${n}px`;
-const STRIPS: { edge: Edge; cursor: string; style: Partial<CSSStyleDeclaration> }[] = [
-  {
-    edge: { x: "left", y: null },
-    cursor: "ew-resize",
-    style: { left: px(ROOM.side - REACH), top: px(ROOM.top), bottom: px(ROOM.bottom + REACH), width: px(REACH * 2) },
-  },
-  {
-    edge: { x: "right", y: null },
-    cursor: "ew-resize",
-    style: { right: px(ROOM.side - REACH), top: px(ROOM.top), bottom: px(ROOM.bottom + REACH), width: px(REACH * 2) },
-  },
-  {
-    edge: { x: null, y: "bottom" },
-    cursor: "ns-resize",
-    style: { left: px(ROOM.side + REACH), right: px(ROOM.side + REACH), bottom: px(ROOM.bottom - REACH), height: px(REACH * 2) },
-  },
-  {
-    edge: { x: "left", y: "bottom" },
-    cursor: "nesw-resize",
-    style: { left: px(ROOM.side - REACH), bottom: px(ROOM.bottom - REACH), width: px(REACH * 2), height: px(REACH * 2) },
-  },
-  {
-    edge: { x: "right", y: "bottom" },
-    cursor: "nwse-resize",
-    style: { right: px(ROOM.side - REACH), bottom: px(ROOM.bottom - REACH), width: px(REACH * 2), height: px(REACH * 2) },
-  },
-];
-
-function addResizeStrip(edge: Edge, cursor: string, style: Partial<CSSStyleDeclaration>) {
-  const el = document.createElement("div");
-  el.className = "resize-edge";
-  el.setAttribute("aria-hidden", "true");
-  Object.assign(el.style, style, { cursor });
-  document.body.append(el);
-
-  let drag: { x0: number; y0: number; start: Bounds } | null = null;
-  let frame = 0;
-  let delta = { dx: 0, dy: 0 };
-
-  el.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const { pointerId, screenX, screenY } = e;
-    el.setPointerCapture(pointerId);
-    void readBounds().then((start) => {
-      if (start && el.hasPointerCapture(pointerId)) drag = { x0: screenX, y0: screenY, start };
-    });
-  });
-  el.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    delta = { dx: e.screenX - drag.x0, dy: e.screenY - drag.y0 };
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (!drag) return;
-      void setBounds(resized(drag.start, edge, delta.dx, delta.dy), edge.x === "left").catch(() => {});
-    });
-  });
-  const end = (e: PointerEvent) => {
-    drag = null;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-  };
-  el.addEventListener("pointerup", end);
-  el.addEventListener("pointercancel", end);
-}
-
-if (tauri) STRIPS.forEach((s) => addResizeStrip(s.edge, s.cursor, s.style));
-
-render();
+  render();
 }
 
 function stopTicker() {
@@ -731,11 +209,6 @@ function closeEditor(save: boolean) {
       return;
     }
     durationMs = ms;
-    try {
-      localStorage.setItem(DURATION_KEY, String(ms));
-    } catch {
-      /* Not kept for next time. */
-    }
     remainingMs = ms;
     done = false;
   }
@@ -743,140 +216,7 @@ function closeEditor(save: boolean) {
   timeInput.classList.remove("invalid");
   timeButton.hidden = false;
   note.classList.remove("editing");
-  // --- Resize from the note's edges ---------------------------------------
-
-/**
- * On macOS the window is clear and a little bigger than the note, so the
- * window's own edge, where macOS offers to resize, is out in clear air.
- * Strips along the note's left, right and bottom edges, and its lower
- * corners, resize the window from the page instead. Tauri cannot hand a
- * press in the page to the system resize on macOS. This is the same as the
- * To-Do focus window.
- */
-type Bounds = { x: number; y: number; width: number; height: number };
-type Edge = { x: "left" | "right" | null; y: "bottom" | null };
-
-/** How far a strip reaches either side of the note's edge, in px. */
-const REACH = 4;
-/** The note's place in the window (timer.css), and the size limits (lib.rs). */
-const ROOM = isMac ? { top: 4, side: 10, bottom: 16 } : { top: 0, side: 0, bottom: 0 };
-const EXTRA = isMac ? { w: 20, h: 20 } : { w: 0, h: 0 };
-const LIMITS = {
-  minWidth: 120 + EXTRA.w,
-  maxWidth: 900 + EXTRA.w,
-  minHeight: 60 + EXTRA.h,
-  maxHeight: 520 + EXTRA.h,
-};
-
-async function readBounds(): Promise<Bounds | null> {
-  if (!tauri) return null;
-  const invoke = tauri.core.invoke;
-  const [size, pos, scale] = (await Promise.all([
-    invoke("plugin:window|inner_size"),
-    invoke("plugin:window|outer_position"),
-    invoke("plugin:window|scale_factor"),
-  ])) as [{ width: number; height: number }, { x: number; y: number }, number];
-  const k = scale || 1;
-  return { x: pos.x / k, y: pos.y / k, width: size.width / k, height: size.height / k };
-}
-
-async function setBounds(b: Bounds, move: boolean) {
-  if (!tauri) return;
-  const invoke = tauri.core.invoke;
-  // Both at once: one after the other, the far edge jumps for a frame.
-  await Promise.all([
-    move
-      ? invoke("plugin:window|set_position", { value: { Logical: { x: b.x, y: b.y } } })
-      : Promise.resolve(),
-    invoke("plugin:window|set_size", { value: { Logical: { width: b.width, height: b.height } } }),
-  ]);
-}
-
-const clamp = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)));
-
-function resized(start: Bounds, edge: Edge, dx: number, dy: number): Bounds {
-  let { x, width, height } = start;
-  if (edge.x) {
-    const w = edge.x === "right" ? start.width + dx : start.width - dx;
-    width = clamp(w, LIMITS.minWidth, LIMITS.maxWidth);
-    // The left edge moves the window too, so the right edge stays put.
-    if (edge.x === "left") x = start.x + (start.width - width);
-  }
-  if (edge.y) height = clamp(start.height + dy, LIMITS.minHeight, LIMITS.maxHeight);
-  return { x, y: start.y, width, height };
-}
-
-const px = (n: number) => `${n}px`;
-const STRIPS: { edge: Edge; cursor: string; style: Partial<CSSStyleDeclaration> }[] = [
-  {
-    edge: { x: "left", y: null },
-    cursor: "ew-resize",
-    style: { left: px(ROOM.side - REACH), top: px(ROOM.top), bottom: px(ROOM.bottom + REACH), width: px(REACH * 2) },
-  },
-  {
-    edge: { x: "right", y: null },
-    cursor: "ew-resize",
-    style: { right: px(ROOM.side - REACH), top: px(ROOM.top), bottom: px(ROOM.bottom + REACH), width: px(REACH * 2) },
-  },
-  {
-    edge: { x: null, y: "bottom" },
-    cursor: "ns-resize",
-    style: { left: px(ROOM.side + REACH), right: px(ROOM.side + REACH), bottom: px(ROOM.bottom - REACH), height: px(REACH * 2) },
-  },
-  {
-    edge: { x: "left", y: "bottom" },
-    cursor: "nesw-resize",
-    style: { left: px(ROOM.side - REACH), bottom: px(ROOM.bottom - REACH), width: px(REACH * 2), height: px(REACH * 2) },
-  },
-  {
-    edge: { x: "right", y: "bottom" },
-    cursor: "nwse-resize",
-    style: { right: px(ROOM.side - REACH), bottom: px(ROOM.bottom - REACH), width: px(REACH * 2), height: px(REACH * 2) },
-  },
-];
-
-function addResizeStrip(edge: Edge, cursor: string, style: Partial<CSSStyleDeclaration>) {
-  const el = document.createElement("div");
-  el.className = "resize-edge";
-  el.setAttribute("aria-hidden", "true");
-  Object.assign(el.style, style, { cursor });
-  document.body.append(el);
-
-  let drag: { x0: number; y0: number; start: Bounds } | null = null;
-  let frame = 0;
-  let delta = { dx: 0, dy: 0 };
-
-  el.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const { pointerId, screenX, screenY } = e;
-    el.setPointerCapture(pointerId);
-    void readBounds().then((start) => {
-      if (start && el.hasPointerCapture(pointerId)) drag = { x0: screenX, y0: screenY, start };
-    });
-  });
-  el.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    delta = { dx: e.screenX - drag.x0, dy: e.screenY - drag.y0 };
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      if (!drag) return;
-      void setBounds(resized(drag.start, edge, delta.dx, delta.dy), edge.x === "left").catch(() => {});
-    });
-  });
-  const end = (e: PointerEvent) => {
-    drag = null;
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-  };
-  el.addEventListener("pointerup", end);
-  el.addEventListener("pointercancel", end);
-}
-
-if (tauri) STRIPS.forEach((s) => addResizeStrip(s.edge, s.cursor, s.style));
-
-render();
+  render();
 }
 
 /** The field is as wide as its text, so it never runs past the note. */
@@ -941,8 +281,7 @@ timeInput.addEventListener("keydown", (e) => {
   }
 });
 // A click elsewhere on the note keeps a good time and drops one that is
-// not. When only the window loses focus (a click in another app), the field
-// stays open.
+// not. A click outside the window is handled with the window's blur (below).
 timeInput.addEventListener("blur", () => {
   window.setTimeout(() => {
     if (!document.hasFocus()) return;
@@ -951,6 +290,107 @@ timeInput.addEventListener("blur", () => {
   }, 0);
 });
 timeInput.addEventListener("animationend", () => timeInput.classList.remove("invalid"));
+
+// --- Settings ------------------------------------------------------------
+
+function openSettings() {
+  if (!settingsForm.hidden) return;
+  closeEditor(false);
+  defaultInput.value = format(defaultMs);
+  settingsForm.hidden = false;
+  note.classList.add("settings-open");
+  settingsButton.setAttribute("aria-expanded", "true");
+  defaultInput.focus();
+  defaultInput.select();
+}
+
+function closeSettings(save: boolean) {
+  if (settingsForm.hidden) return;
+  if (save) {
+    const ms = parseTime(defaultInput.value);
+    if (ms === null) {
+      defaultInput.classList.remove("invalid");
+      void defaultInput.offsetWidth;
+      defaultInput.classList.add("invalid");
+      defaultInput.select();
+      return;
+    }
+    // A timer that is not in use shows the new default at once. Reset goes
+    // to it too, unless a time of its own was typed.
+    const untouched = endsAt === null && !done && remainingMs === durationMs;
+    if (durationMs === defaultMs) durationMs = ms;
+    defaultMs = ms;
+    try {
+      localStorage.setItem(DEFAULT_KEY, String(ms));
+    } catch {
+      /* Not kept for next time. */
+    }
+    if (untouched) {
+      durationMs = ms;
+      remainingMs = ms;
+    }
+  }
+  settingsForm.hidden = true;
+  defaultInput.classList.remove("invalid");
+  note.classList.remove("settings-open");
+  settingsButton.setAttribute("aria-expanded", "false");
+  render();
+}
+
+settingsButton.addEventListener("click", () => {
+  if (dragged) return;
+  if (settingsForm.hidden) openSettings();
+  else closeSettings(parseTime(defaultInput.value) !== null);
+});
+// Clicks on the panel and the gear keep the focus in the field, so the
+// field's blur (below) does not close the panel first.
+for (const el of [settingsForm, settingsButton]) {
+  el.addEventListener("mousedown", (e) => {
+    if (e.target !== defaultInput && !settingsForm.hidden) e.preventDefault();
+  });
+}
+settingsForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  closeSettings(true);
+});
+defaultInput.addEventListener("keydown", (e) => {
+  e.stopPropagation();
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "q") quit();
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeSettings(false);
+  }
+});
+defaultInput.addEventListener("blur", () => {
+  window.setTimeout(() => {
+    if (!document.hasFocus()) return;
+    if (settingsForm.contains(document.activeElement)) return;
+    closeSettings(parseTime(defaultInput.value) !== null);
+  }, 0);
+});
+defaultInput.addEventListener("animationend", () => defaultInput.classList.remove("invalid"));
+
+// A click outside the window (in another app) is the same as Enter: a good
+// time is kept, and the timer starts. A time that is not good is dropped.
+// An open settings panel keeps a good default and closes.
+window.addEventListener("blur", () => {
+  // macOS: once the window is not the key window, WebKit does not update
+  // :hover and :focus-within, so the corner buttons stayed up. Hide them
+  // ourselves until the pointer is back on the note.
+  note.classList.add("idle");
+  (document.activeElement as HTMLElement | null)?.blur();
+  if (!timeInput.hidden) {
+    const ok = parseTime(timeInput.value) !== null;
+    closeEditor(ok);
+    if (ok) start();
+  }
+  if (!settingsForm.hidden) closeSettings(parseTime(defaultInput.value) !== null);
+});
+
+const wake = () => note.classList.remove("idle");
+note.addEventListener("pointerenter", wake);
+note.addEventListener("pointermove", wake);
+window.addEventListener("focus", wake);
 
 // --- Buttons and keys ----------------------------------------------------
 
@@ -970,7 +410,12 @@ document.addEventListener("keydown", (e) => {
     quit();
     return;
   }
-  if (!timeInput.hidden) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+    e.preventDefault();
+    openSettings();
+    return;
+  }
+  if (!timeInput.hidden || !settingsForm.hidden) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === " ") {
     e.preventDefault();
@@ -998,7 +443,7 @@ let dragged = false;
 note.addEventListener("pointerdown", (e) => {
   dragged = false;
   if (!tauri || e.button !== 0) return;
-  if ((e.target as HTMLElement).closest(".ctl, .close, .time-input")) return;
+  if ((e.target as HTMLElement).closest(".ctl, .corner, .time-input, .settings-input, .settings-save")) return;
   const x0 = e.clientX;
   const y0 = e.clientY;
   const onMove = (ev: PointerEvent) => {
