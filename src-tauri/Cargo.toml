@@ -1,6 +1,6 @@
 [package]
 name = "digital-habits-timer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Digital Habits: Timer — one small timer window that floats above every other window"
 authors = ["Digital Habits"]
 license = ""
