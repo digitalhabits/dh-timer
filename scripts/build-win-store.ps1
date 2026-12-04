@@ -33,13 +33,11 @@ try {
     Write-Host '=== Digital Habits: Timer - Microsoft Store package ===' -ForegroundColor Cyan
     Write-Host ''
 
-    # The identity, from Partner Center -> Digital Habits: Timer -> Product
-    # identity. None of it is a secret: it is in the manifest of every package
-    # that ships. The publisher is the seller account, the same as Mail's and
-    # Blocker's. The identity name is this product's alone.
-    #
-    # CHECK the identity name against Product identity once the name is
-    # reserved: it follows the pattern of Mail's, but Partner Center decides it.
+    # The identity, from Partner Center -> Digital Habits: Timer (Store ID
+    # 9NGX1562WK92) -> Product identity. None of it is a secret: it is in the
+    # manifest of every package that ships. The publisher is the seller
+    # account, the same as Mail's and Blocker's. The identity name is this
+    # product's alone.
     $identityName = if ($env:WINDOWS_IDENTITY_NAME) { $env:WINDOWS_IDENTITY_NAME }
                     else { 'ReduceDigitalDistraction.DigitalHabitsTimer' }
     $publisher = if ($env:WINDOWS_PUBLISHER) { $env:WINDOWS_PUBLISHER }
