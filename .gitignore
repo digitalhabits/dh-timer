@@ -5,3 +5,6 @@ src-tauri/gen/schemas
 .DS_Store
 for-distribution
 msix-build
+src-tauri/tauri.appstore.temp.conf.json
+src-tauri/entitlements.mas.temp.plist
+.env.local

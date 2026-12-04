@@ -32,6 +32,15 @@ you type is kept until you quit. Reset goes back to it.
 
 The built app is in `src-tauri/target/release/bundle/macos/Digital Habits Timer.app`.
 
+### Mac App Store
+
+Run `pnpm app:build:mas` on a Mac. It makes
+`for-distribution/Digital-Habits-Timer.pkg` for App Store Connect, the same
+way as To-Do: built with `macOSPrivateApi` off, sandboxed
+(`src-tauri/entitlements.mas.plist`), signed with the company's Apple
+Distribution and Mac Installer identities, with the Mac App Store
+provisioning profile for `org.digitalhabits.timer` inside. Nothing uploads it.
+
 ### Microsoft Store
 
 On Windows, with the Windows SDK, run `pnpm app:build:win-store`. It makes
