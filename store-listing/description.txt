@@ -1,0 +1,17 @@
+Keep time without leaving your work. Digital Habits: Timer is one small timer that floats above every other window, like a sticky note on your screen:
+
+- Always in view: the timer stays on top of your other windows, also over full-screen apps
+- Set a time fast: click the time and type 25, 25:30, 1:30:00 or 1h 30m, then press Enter
+- Count up too: type 0 to use it as a stopwatch
+- Your default: choose the time the timer starts at each time you open it
+- A gentle end: a soft chime and a glow when the time is up
+- Out of the way: the buttons show only when the pointer is on the note. Drag it anywhere, and resize it to make the digits bigger or smaller
+- Keys for everything: Space to start or pause, R to reset
+
+The source code of Digital Habits: Timer is public, and the app collects no data at all.
+Source code: https://github.com/digitalhabits/dh-timer
+
+Cheers,
+
+Ulrik and the Centre for Digital Habits Team
+(digitalhabits.org)

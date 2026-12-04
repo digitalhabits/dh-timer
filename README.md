@@ -48,8 +48,20 @@ one MSIX for x64 and one for ARM64 in `for-distribution/`. They are not
 signed: Partner Center signs them on upload. Upload them by hand under
 Packages. The script submits nothing.
 
-Or build them on GitHub: Actions → "Store package" → Run workflow. The
-packages are the run's artifact `store-msix-<version>`.
+### Releasing to both stores
+
+On GitHub: Actions → "Release" → Run workflow. It builds the `.pkg` and the
+two `.msix` files, and, when asked, sends them to App Store Connect and
+Partner Center with the texts in `store-listing/` and What's New from
+`changelog.md`. It works as To-Do's release does, with the same secrets; the
+head of `.github/workflows/release.yml` lists them.
+
+For a release:
+
+1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and
+   `src-tauri/Cargo.toml`.
+2. Add a section for it at the top of `changelog.md`.
+3. Run "Release" with "submit_mac_app_store" and "submit_microsoft_store".
 
 ## How it works
 

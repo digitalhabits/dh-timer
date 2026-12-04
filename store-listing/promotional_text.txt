@@ -1,0 +1,1 @@
+A small timer that floats above your other windows, like a sticky note. Count down or count up, and keep your eyes on your work.
