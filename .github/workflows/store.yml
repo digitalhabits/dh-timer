@@ -10,6 +10,11 @@
 # this workflow needs no secrets. The Store identity is in the script; it is
 # not a secret, as every package that ships shows it.
 #
+# Each package gets a build provenance attestation, so anybody can check
+# that it was built here, from this commit:
+#
+#   gh attestation verify <file> --repo digitalhabits/dh-timer
+#
 # Trigger: Actions -> "Store package" -> Run workflow. There is no other
 # trigger.
 #
@@ -34,6 +39,10 @@ jobs:
   store:
     runs-on: windows-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +104,11 @@ jobs:
           $lines += ''
           $lines += 'Upload these under Packages in Partner Center (Store ID 9NGX1562WK92).'
           $lines | Add-Content $env:GITHUB_STEP_SUMMARY
+
+      - name: Attest where the packages came from
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: for-distribution/*.msix
 
       - name: Keep the packages
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
