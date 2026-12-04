@@ -20,11 +20,12 @@
       <form id="settings" class="settings" hidden>
         <label for="default-input">Default time</label>
         <input id="default-input" class="settings-input" type="text" inputmode="numeric"
-          spellcheck="false" autocomplete="off" />
+          spellcheck="false" autocomplete="off" title="0 counts up, as a stopwatch" />
         <button class="settings-save" type="submit">Save</button>
+        <p class="settings-hint">0 counts up, as a stopwatch</p>
       </form>
       <div class="face">
-        <button id="time" class="time" type="button" title="Click to set the time">10:00</button>
+        <button id="time" class="time" type="button" title="Click to set the time (0 counts up)">10:00</button>
         <input id="time-input" class="time time-input" type="text" inputmode="numeric"
           spellcheck="false" autocomplete="off" aria-label="Set the time" hidden />
       </div>

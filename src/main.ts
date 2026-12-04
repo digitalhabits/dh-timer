@@ -3,7 +3,8 @@ import "./timer.css";
 /**
  * The whole app is this one note: a countdown that floats above every other
  * window (src-tauri/src/lib.rs). The controls show when the pointer is on
- * the note. Click the time to set it.
+ * the note. Click the time to set it. A time of 0 counts up instead, as a
+ * stopwatch; a default of 0 opens the app as one.
  */
 
 type TauriGlobal = {
@@ -19,6 +20,7 @@ if (isMac && tauri) document.documentElement.classList.add("note-room");
 
 /** The default time until one is chosen in the settings. */
 const FALLBACK_MS = 10 * 60_000;
+/** The longest countdown. A stopwatch runs on past it. */
 const MAX_MS = 24 * 3_600_000 - 1_000;
 const DEFAULT_KEY = "timer.default-ms";
 /** Earlier versions kept the last time typed here. The default replaces it. */
@@ -38,8 +40,9 @@ const defaultInput = $<HTMLInputElement>("default-input");
 function readDefault(): number {
   try {
     localStorage.removeItem(OLD_DURATION_KEY);
-    const saved = Number(localStorage.getItem(DEFAULT_KEY));
-    if (Number.isFinite(saved) && saved > 0) return Math.min(saved, MAX_MS);
+    const raw = localStorage.getItem(DEFAULT_KEY);
+    const saved = Number(raw);
+    if (raw !== null && Number.isFinite(saved) && saved >= 0) return Math.min(saved, MAX_MS);
   } catch {
     /* No storage: use the fallback. */
   }
@@ -48,22 +51,32 @@ function readDefault(): number {
 
 /** What the timer shows each time the app opens. Set in the settings. */
 let defaultMs = readDefault();
-/** What Reset goes back to: the default, or the last time typed. */
+/** What Reset goes back to: the default, or the last time typed. 0 is a stopwatch. */
 let durationMs = defaultMs;
-/** Time left while paused. */
-let remainingMs = durationMs;
-/** Set while the timer runs: the moment it reaches zero. */
-let endsAt: number | null = null;
+/** While paused: the time left, or in a stopwatch the time counted. */
+let heldMs = durationMs;
+/**
+ * Set while the timer runs: the moment a countdown reaches zero, or the
+ * moment a stopwatch would have shown 0:00.
+ */
+let mark: number | null = null;
 let ticker: number | null = null;
 let done = false;
 
-function leftNow(): number {
-  return endsAt === null ? remainingMs : Math.max(0, endsAt - Date.now());
+const isStopwatch = () => durationMs === 0;
+
+/** What the timer shows now: the time left, or the time counted. */
+function shownNow(): number {
+  if (mark === null) return heldMs;
+  return isStopwatch() ? Date.now() - mark : Math.max(0, mark - Date.now());
 }
 
-/** 25:00, or 1:05:00 from one hour up. Rounds up, so 0:00 shows only at the end. */
-function format(ms: number): string {
-  const total = Math.ceil(ms / 1000);
+/**
+ * 25:00, or 1:05:00 from one hour up. A countdown rounds up, so 0:00 shows
+ * only at the end; a stopwatch rounds down, so 0:01 shows after a second.
+ */
+function format(ms: number, down = false): string {
+  const total = down ? Math.floor(ms / 1000) : Math.ceil(ms / 1000);
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
@@ -73,6 +86,7 @@ function format(ms: number): string {
 
 /**
  * Reads what the reader typed:
+ * - `0`, `0:00` or nothing is a stopwatch (0)
  * - `25` is 25 minutes
  * - `25:30` is 25 minutes 30 seconds
  * - `1:30:00` is one and a half hours
@@ -80,7 +94,7 @@ function format(ms: number): string {
  */
 export function parseTime(text: string): number | null {
   const t = text.trim().toLowerCase().replace(/,/g, ".");
-  if (!t) return null;
+  if (!t) return 0;
   let ms: number;
   if (/^\d+(\.\d+)?$/.test(t)) {
     ms = Number(t) * 60_000;
@@ -100,49 +114,53 @@ export function parseTime(text: string): number | null {
     }
   }
   ms = Math.round(ms / 1000) * 1000;
-  return ms > 0 && ms <= MAX_MS ? ms : null;
+  return ms >= 0 && ms <= MAX_MS ? ms : null;
 }
 
 function render() {
-  const running = endsAt !== null;
-  const text = format(leftNow());
+  const running = mark !== null;
+  const text = format(shownNow(), isStopwatch());
   timeButton.textContent = text;
   setChars(text.length);
   note.classList.toggle("running", running);
   note.classList.toggle("done", done);
   playButton.classList.toggle("is-running", running);
   playButton.setAttribute("aria-label", running ? "Pause" : "Start");
-  resetButton.disabled = !running && !done && remainingMs === durationMs;
+  resetButton.disabled = !running && !done && heldMs === durationMs;
 }
 
 function tick() {
-  if (endsAt !== null && Date.now() >= endsAt) finish();
+  if (mark !== null && !isStopwatch() && Date.now() >= mark) finish();
   render();
 }
 
 function start() {
-  if (endsAt !== null) return;
-  if (done || remainingMs <= 0) {
-    remainingMs = durationMs;
-    done = false;
+  if (mark !== null) return;
+  if (isStopwatch()) {
+    mark = Date.now() - heldMs;
+  } else {
+    if (done || heldMs <= 0) {
+      heldMs = durationMs;
+      done = false;
+    }
+    mark = Date.now() + heldMs;
   }
-  endsAt = Date.now() + remainingMs;
   ticker = window.setInterval(tick, 200);
   render();
 }
 
 function pause() {
-  if (endsAt === null) return;
-  remainingMs = leftNow();
-  endsAt = null;
+  if (mark === null) return;
+  heldMs = shownNow();
+  mark = null;
   stopTicker();
   render();
 }
 
 function reset() {
-  endsAt = null;
+  mark = null;
   stopTicker();
-  remainingMs = durationMs;
+  heldMs = durationMs;
   done = false;
   render();
 }
@@ -153,8 +171,8 @@ function stopTicker() {
 }
 
 function finish() {
-  endsAt = null;
-  remainingMs = 0;
+  mark = null;
+  heldMs = 0;
   done = true;
   stopTicker();
   chime();
@@ -185,9 +203,13 @@ function chime() {
 
 // --- Set the time --------------------------------------------------------
 
+/** What the field showed when it opened. Enter on it unchanged changes nothing. */
+let editorStart = "";
+
 function openEditor() {
   pause();
-  timeInput.value = format(done ? durationMs : remainingMs);
+  timeInput.value = format(done ? durationMs : heldMs, isStopwatch());
+  editorStart = timeInput.value;
   timeButton.hidden = true;
   timeInput.hidden = false;
   note.classList.add("editing");
@@ -198,7 +220,7 @@ function openEditor() {
 
 function closeEditor(save: boolean) {
   if (timeInput.hidden) return;
-  if (save) {
+  if (save && timeInput.value.trim() !== editorStart) {
     const ms = parseTime(timeInput.value);
     if (ms === null) {
       // Not a time: show it, and keep the field open.
@@ -209,7 +231,7 @@ function closeEditor(save: boolean) {
       return;
     }
     durationMs = ms;
-    remainingMs = ms;
+    heldMs = ms;
     done = false;
   }
   timeInput.hidden = true;
@@ -317,7 +339,7 @@ function closeSettings(save: boolean) {
     }
     // A timer that is not in use shows the new default at once. Reset goes
     // to it too, unless a time of its own was typed.
-    const untouched = endsAt === null && !done && remainingMs === durationMs;
+    const untouched = mark === null && !done && heldMs === durationMs;
     if (durationMs === defaultMs) durationMs = ms;
     defaultMs = ms;
     try {
@@ -327,7 +349,7 @@ function closeSettings(save: boolean) {
     }
     if (untouched) {
       durationMs = ms;
-      remainingMs = ms;
+      heldMs = ms;
     }
   }
   settingsForm.hidden = true;
@@ -394,7 +416,7 @@ window.addEventListener("focus", wake);
 
 // --- Buttons and keys ----------------------------------------------------
 
-playButton.addEventListener("click", () => (endsAt === null ? start() : pause()));
+playButton.addEventListener("click", () => (mark === null ? start() : pause()));
 resetButton.addEventListener("click", reset);
 closeButton.addEventListener("click", quit);
 
@@ -419,7 +441,7 @@ document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === " ") {
     e.preventDefault();
-    if (endsAt === null) start();
+    if (mark === null) start();
     else pause();
   } else if (e.key === "r" || e.key === "R") {
     reset();

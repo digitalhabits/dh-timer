@@ -368,6 +368,22 @@ button.time:hover {
   background: #004a42;
 }
 
+.settings-hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 450;
+  text-align: center;
+  opacity: 0.8;
+}
+/* Below the default size there is no room for the hint: the field's
+   tooltip says the same. */
+@container (max-height: 79px) {
+  .settings-hint {
+    display: none;
+  }
+}
+
 /* Strips on the note's edges that resize the window (main.ts). Above the
    note, so the edge wins over the drag that moves the window. */
 .resize-edge {
