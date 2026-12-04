@@ -8,6 +8,7 @@ windows.
 
 - Move the pointer onto the note to show the controls.
 - Click the time to set it. Type `25`, `25:30`, `1:30:00` or `1h 30m`.
+- Type `0`, or leave the field empty, to count up as a stopwatch.
 - Push Enter to save the time and start. Push Esc to cancel.
 - Push Space to start or pause. Push R to reset.
 - Drag the note from any point to move it.
@@ -15,7 +16,7 @@ windows.
 - Click the round button at the top left, or push ⌘Q, to quit.
 - Click the gear at the top right, or push ⌘,, to set the default time.
   The timer shows the default each time the app opens. It starts at 10
-  minutes.
+  minutes. A default of `0` opens the app as a stopwatch.
 
 The height of the note sets the size of the digits. A narrower note has less
 room at the sides. The digits get smaller only when they touch the sides.
