@@ -39,6 +39,9 @@ one MSIX for x64 and one for ARM64 in `for-distribution/`. They are not
 signed: Partner Center signs them on upload. Upload them by hand under
 Packages. The script submits nothing.
 
+Or build them on GitHub: Actions → "Store package" → Run workflow. The
+packages are the run's artifact `store-msix-<version>`.
+
 ## How it works
 
 - The page is plain TypeScript in `src/main.ts`, with no framework.
