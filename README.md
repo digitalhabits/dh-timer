@@ -1,4 +1,4 @@
-# DH Timer
+# Digital Habits: Timer
 
 One small timer that floats above every other window. The app has one
 window: a sticky note with a countdown. It has no title bar and no other
@@ -30,7 +30,14 @@ you type is kept until you quit. Reset goes back to it.
 2. Run `pnpm app:dev` to open the app with live reload.
 3. Run `pnpm app:build` to build the app.
 
-The built app is in `src-tauri/target/release/bundle/macos/DH Timer.app`.
+The built app is in `src-tauri/target/release/bundle/macos/Digital Habits Timer.app`.
+
+### Microsoft Store
+
+On Windows, with the Windows SDK, run `pnpm app:build:win-store`. It makes
+one MSIX for x64 and one for ARM64 in `for-distribution/`. They are not
+signed: Partner Center signs them on upload. Upload them by hand under
+Packages. The script submits nothing.
 
 ## How it works
 

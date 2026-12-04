@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "app:dev": "tauri dev",
     "app:build": "tauri build",
+    "app:build:win-store": "powershell -ExecutionPolicy Bypass -File ./scripts/build-win-store.ps1",
     "tauri": "tauri"
   },
   "devDependencies": {
