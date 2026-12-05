@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<!--
+  The Mac App Store pictures, in the style of To-Do's: a headline, the real
+  timer, and teal notes with arrows. The timer is the app's own page in a
+  frame, so the pictures show what the app shows.
+
+  With `pnpm dev` running (port 3476), make them with:
+
+    node store-listing/screenshots/source/make.mjs
+
+  which opens this page as ?shot=1 to ?shot=4 at 1440 × 900, twice the
+  pixels, and writes store-listing/screenshots/mac/en/*.png (2880 × 1800),
+  and again with ?os=win into store-listing/screenshots/windows/en/.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Timer store pictures</title>
+<style>
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body {
+    position: relative;
+    background: #edebe7;
+    font-family: "Futura", "Avenir Next", sans-serif;
+  }
+  h1 {
+    position: absolute; left: 0; right: 0; top: 54px; margin: 0;
+    text-align: center;
+    font-family: "Georgia", serif; font-weight: 700;
+    font-size: 64px; letter-spacing: -0.5px;
+    color: #2d3a4a;
+  }
+  .label {
+    position: absolute;
+    font-size: 30px; line-height: 1.22; font-weight: 400;
+    color: #3d9a8b;
+  }
+  svg.arrows { position: absolute; inset: 0; width: 1440px; height: 900px; pointer-events: none; z-index: 3; }
+  svg.arrows path { fill: none; stroke: #3d9a8b; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  /* The timer: its window has room for the note's shadow (lib.rs: 10 px at
+     the sides, 4 at the top, 16 at the bottom). */
+  iframe.timer { position: absolute; border: 0; background: transparent; z-index: 2; }
+
+  /* A document window behind the timer, for the first picture. */
+  .doc {
+    position: absolute; left: 250px; top: 205px; width: 940px; height: 640px;
+    background: #fbfaf8; border-radius: 12px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.12), 0 24px 60px rgba(40,40,40,0.18);
+    overflow: hidden;
+  }
+  .doc .bar { height: 46px; border-bottom: 1px solid #e4e1dc; display: flex; align-items: center; gap: 8px; padding-left: 18px; background: #f4f2ee; }
+  .doc .bar i { width: 13px; height: 13px; border-radius: 50%; display: block; }
+  .doc .bar.win { justify-content: flex-end; gap: 0; padding: 0; background: #f3f3f3; height: 40px; }
+  .doc .bar.win span { width: 46px; height: 40px; display: grid; place-items: center; color: #444; font: 15px "Segoe UI", sans-serif; }
+  .doc .body { padding: 56px 110px; }
+  .doc .body b { display: block; height: 22px; width: 46%; background: #2d3a4a; opacity: 0.8; border-radius: 4px; margin-bottom: 34px; }
+  .doc .body s { display: block; height: 11px; background: #cfcac2; border-radius: 6px; margin: 0 0 17px; text-decoration: none; }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<svg class="arrows" id="arrows" viewBox="0 0 1440 900">
+  <defs>
+    <marker id="head" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="14" markerHeight="14" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M1 1 L10 6 L1 11" />
+    </marker>
+  </defs>
+</svg>
+<script type="module">
+const SHOTS = {
+  1: {
+    title: "Keep time without leaving your work",
+    doc: true,
+    note: { x: 905, y: 150, w: 330, h: 140 },
+    state: { time: "24:13", running: true },
+    labels: [
+      { x: 1040, y: 360, text: "Floats above every<br>other window" },
+    ],
+    arrows: ["M 1120 352 C 1150 330, 1160 310, 1150 290"],
+  },
+  2: {
+    title: "Set a time in a second",
+    note: { x: 470, y: 300, w: 500, h: 220 },
+    state: { edit: "25" },
+    labels: [
+      { x: 90, y: 600, text: "Click the time and type<br>25, 25:30 or 1h 30m" },
+      { x: 1050, y: 600, text: "Press Enter<br>to start" },
+    ],
+    arrows: [
+      "M 300 590 C 360 530, 470 470, 600 420",
+      "M 1110 590 C 1090 520, 1000 450, 860 420",
+    ],
+  },
+  3: {
+    title: "Count up, too",
+    note: { x: 470, y: 280, w: 500, h: 220 },
+    state: { time: "12:07", running: true, stopwatch: true, hover: true },
+    labels: [
+      { x: 110, y: 250, text: "Type 0 for<br>a stopwatch" },
+      { x: 1030, y: 610, text: "Start, pause<br>and reset" },
+      { x: 150, y: 640, text: "Drag it anywhere. Resize it<br>to make the digits bigger" },
+    ],
+    arrows: [
+      "M 270 330 C 360 360, 470 360, 580 345",
+      "M 1030 625 C 900 640, 790 590, 748 500",
+      "M 330 630 C 380 590, 440 560, 486 515",
+    ],
+  },
+  4: {
+    title: "A gentle end",
+    note: { x: 470, y: 280, w: 500, h: 220 },
+    state: { time: "0:00", done: true },
+    labels: [
+      { x: 430, y: 610, text: "A soft chime and a glow<br>when the time is up", center: true },
+    ],
+    arrows: ["M 720 600 C 720 570, 720 550, 720 515"],
+  },
+};
+
+const params = new URLSearchParams(location.search);
+const n = Number(params.get("shot") || 1);
+// ?os=win: the Microsoft Store pictures, with a Windows title bar.
+const win = params.get("os") === "win";
+const shot = SHOTS[n];
+document.getElementById("title").textContent = shot.title;
+
+if (shot.doc) {
+  const doc = document.createElement("div");
+  doc.className = "doc";
+  const lines = [92, 97, 88, 95, 60, 0, 94, 90, 97, 85, 70, 0, 96, 89, 93, 55];
+  doc.innerHTML =
+    (win
+      ? '<div class="bar win"><span>&#x2013;</span><span>&#x25a1;</span><span>&#x2715;</span></div>'
+      : '<div class="bar"><i style="background:#ee6a5f"></i><i style="background:#f5bd4f"></i><i style="background:#61c454"></i></div>') +
+    '<div class="body"><b></b>' +
+    lines.map((w) => (w ? `<s style="width:${w}%"></s>` : '<div style="height:20px"></div>')).join("") +
+    "</div>";
+  document.body.prepend(doc);
+}
+
+for (const l of shot.labels) {
+  const el = document.createElement("div");
+  el.className = "label";
+  el.style.left = `${l.x}px`;
+  el.style.top = `${l.y}px`;
+  if (l.center) { el.style.width = "580px"; el.style.textAlign = "center"; }
+  el.innerHTML = l.text;
+  document.body.append(el);
+}
+const svg = document.getElementById("arrows");
+for (const d of shot.arrows) {
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", d);
+  p.setAttribute("marker-end", "url(#head)");
+  svg.append(p);
+}
+
+// The note's window: the note plus the room for its shadow.
+const R = { side: 10, top: 4, bottom: 16 };
+const frame = document.createElement("iframe");
+frame.className = "timer";
+frame.style.left = `${shot.note.x - R.side}px`;
+frame.style.top = `${shot.note.y - R.top}px`;
+frame.style.width = `${shot.note.w + 2 * R.side}px`;
+frame.style.height = `${shot.note.h + R.top + R.bottom}px`;
+// 25:00 opens it with five characters, the width the pictures show.
+localStorage.setItem("timer.duration-ms", String(25 * 60_000));
+frame.src = "/";
+document.body.append(frame);
+
+frame.addEventListener("load", async () => {
+  const d = frame.contentDocument;
+  d.documentElement.classList.add("note-room");
+  await d.fonts.ready;
+  // After the timer's own first render, which runs once its font is in.
+  await new Promise((r) => setTimeout(r, 1500));
+  const s = shot.state;
+  const note = d.getElementById("note");
+  const style = d.createElement("style");
+  // The pointer is not on the note in a picture: show what it shows then.
+  style.textContent = s.hover
+    ? ".note .controls, .note .corner { opacity: 1 !important; } .note .face { transform: translateY(-20cqh) scale(0.6) !important; }"
+    : ".note .controls, .note .corner { opacity: 0 !important; } .note .face { transform: none !important; }";
+  // A still picture: no fades, and the end-of-time glow at its brightest.
+  style.textContent +=
+    " *, *::before, *::after { transition: none !important; }" +
+    " .note.done { animation: none !important; background: linear-gradient(180deg, #fff3a0 0%, #ffe46b 100%) !important; }";
+  d.head.append(style);
+  if (s.edit) {
+    d.getElementById("time").click();
+    const input = d.getElementById("time-input");
+    input.value = s.edit;
+    input.dispatchEvent(new Event("input"));
+    input.setSelectionRange(s.edit.length, s.edit.length);
+  } else {
+    d.getElementById("time").textContent = s.time;
+    note.classList.toggle("running", !!s.running);
+    note.classList.toggle("done", !!s.done);
+    d.getElementById("play").classList.toggle("is-running", !!s.running);
+    d.getElementById("reset").disabled = !s.running && !s.done;
+  }
+  document.body.dataset.ready = "1";
+});
+</script>
+</body>
+</html>
