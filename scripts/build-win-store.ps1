@@ -54,6 +54,10 @@ try {
     Write-Host '  Signing   none - Partner Center re-signs on upload.' -ForegroundColor Gray
     Write-Host ''
 
+    # A store build: only then does the usage count run (src/usage-ping.ts).
+    # Tauri passes it on to `pnpm build` (beforeBuildCommand).
+    $env:VITE_TIMER_STORE = 'windows'
+
     $makeappx = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' -ErrorAction SilentlyContinue |
         Sort-Object FullName -Descending |
         Select-Object -First 1
@@ -161,8 +165,8 @@ try {
     </Application>
   </Applications>
 
-  <!-- runFullTrust and nothing else: the timer keeps only its default time,
-       in the webview's own storage. -->
+  <!-- runFullTrust and nothing else: the timer keeps only its last time and
+       its usage-count setting, in the webview's own storage. -->
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
   </Capabilities>

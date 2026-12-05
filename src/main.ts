@@ -1,10 +1,11 @@
 import "./timer.css";
+import { readUsagePingEnabled, startUsagePing, writeUsagePingEnabled } from "./usage-ping";
 
 /**
  * The whole app is this one note: a countdown that floats above every other
  * window (src-tauri/src/lib.rs). The controls show when the pointer is on
  * the note. Click the time to set it. A time of 0 counts up instead, as a
- * stopwatch; a default of 0 opens the app as one.
+ * stopwatch. The app opens at the last time set, a stopwatch included.
  */
 
 type TauriGlobal = {
@@ -18,13 +19,14 @@ const isMac = /^Mac/.test(navigator.platform);
 // note's shadow (timer.css). Other systems draw the window edge themselves.
 if (isMac && tauri) document.documentElement.classList.add("note-room");
 
-/** The default time until one is chosen in the settings. */
+/** The time until one is set. */
 const FALLBACK_MS = 10 * 60_000;
 /** The longest countdown. A stopwatch runs on past it. */
 const MAX_MS = 24 * 3_600_000 - 1_000;
-const DEFAULT_KEY = "timer.default-ms";
-/** Earlier versions kept the last time typed here. The default replaces it. */
-const OLD_DURATION_KEY = "timer.duration-ms";
+/** The last time set, kept for the next time the app opens. */
+const DURATION_KEY = "timer.duration-ms";
+/** 0.2.0 before release: a default time chosen in the settings. It is read once, then dropped. */
+const OLD_DEFAULT_KEY = "timer.default-ms";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const note = $<HTMLDivElement>("note");
@@ -34,13 +36,17 @@ const playButton = $<HTMLButtonElement>("play");
 const resetButton = $<HTMLButtonElement>("reset");
 const closeButton = $<HTMLButtonElement>("close");
 const settingsButton = $<HTMLButtonElement>("settings-button");
-const settingsForm = $<HTMLFormElement>("settings");
-const defaultInput = $<HTMLInputElement>("default-input");
+const settingsPanel = $<HTMLDivElement>("settings");
+const usageSwitch = $<HTMLInputElement>("usage-ping");
 
-function readDefault(): number {
+function readDuration(): number {
   try {
-    localStorage.removeItem(OLD_DURATION_KEY);
-    const raw = localStorage.getItem(DEFAULT_KEY);
+    const old = localStorage.getItem(OLD_DEFAULT_KEY);
+    if (old !== null) {
+      if (localStorage.getItem(DURATION_KEY) === null) localStorage.setItem(DURATION_KEY, old);
+      localStorage.removeItem(OLD_DEFAULT_KEY);
+    }
+    const raw = localStorage.getItem(DURATION_KEY);
     const saved = Number(raw);
     if (raw !== null && Number.isFinite(saved) && saved >= 0) return Math.min(saved, MAX_MS);
   } catch {
@@ -49,10 +55,16 @@ function readDefault(): number {
   return FALLBACK_MS;
 }
 
-/** What the timer shows each time the app opens. Set in the settings. */
-let defaultMs = readDefault();
-/** What Reset goes back to: the default, or the last time typed. 0 is a stopwatch. */
-let durationMs = defaultMs;
+function saveDuration(ms: number) {
+  try {
+    localStorage.setItem(DURATION_KEY, String(ms));
+  } catch {
+    /* Not kept for next time. */
+  }
+}
+
+/** The last time set: what the app opens at, and what Reset goes back to. 0 is a stopwatch. */
+let durationMs = readDuration();
 /** While paused: the time left, or in a stopwatch the time counted. */
 let heldMs = durationMs;
 /**
@@ -233,6 +245,7 @@ function closeEditor(save: boolean) {
     durationMs = ms;
     heldMs = ms;
     done = false;
+    saveDuration(ms);
   }
   timeInput.hidden = true;
   timeInput.classList.remove("invalid");
@@ -315,45 +328,29 @@ timeInput.addEventListener("animationend", () => timeInput.classList.remove("inv
 
 // --- Settings ------------------------------------------------------------
 
+/**
+ * The one setting is the anonymous usage count (usage-ping.ts). Only a
+ * store build sends it, so only a store build, and dev, has the gear.
+ */
+const hasSettings = startUsagePing(
+  import.meta.env.PROD ? import.meta.env.VITE_TIMER_STORE : undefined,
+  import.meta.env.DEV,
+);
+settingsButton.hidden = !hasSettings;
+
 function openSettings() {
-  if (!settingsForm.hidden) return;
+  if (!hasSettings || !settingsPanel.hidden) return;
   closeEditor(false);
-  defaultInput.value = format(defaultMs);
-  settingsForm.hidden = false;
+  usageSwitch.checked = readUsagePingEnabled();
+  settingsPanel.hidden = false;
   note.classList.add("settings-open");
   settingsButton.setAttribute("aria-expanded", "true");
-  defaultInput.focus();
-  defaultInput.select();
+  usageSwitch.focus();
 }
 
-function closeSettings(save: boolean) {
-  if (settingsForm.hidden) return;
-  if (save) {
-    const ms = parseTime(defaultInput.value);
-    if (ms === null) {
-      defaultInput.classList.remove("invalid");
-      void defaultInput.offsetWidth;
-      defaultInput.classList.add("invalid");
-      defaultInput.select();
-      return;
-    }
-    // A timer that is not in use shows the new default at once. Reset goes
-    // to it too, unless a time of its own was typed.
-    const untouched = mark === null && !done && heldMs === durationMs;
-    if (durationMs === defaultMs) durationMs = ms;
-    defaultMs = ms;
-    try {
-      localStorage.setItem(DEFAULT_KEY, String(ms));
-    } catch {
-      /* Not kept for next time. */
-    }
-    if (untouched) {
-      durationMs = ms;
-      heldMs = ms;
-    }
-  }
-  settingsForm.hidden = true;
-  defaultInput.classList.remove("invalid");
+function closeSettings() {
+  if (settingsPanel.hidden) return;
+  settingsPanel.hidden = true;
   note.classList.remove("settings-open");
   settingsButton.setAttribute("aria-expanded", "false");
   render();
@@ -361,40 +358,21 @@ function closeSettings(save: boolean) {
 
 settingsButton.addEventListener("click", () => {
   if (dragged) return;
-  if (settingsForm.hidden) openSettings();
-  else closeSettings(parseTime(defaultInput.value) !== null);
+  if (settingsPanel.hidden) openSettings();
+  else closeSettings();
 });
-// Clicks on the panel and the gear keep the focus in the field, so the
-// field's blur (below) does not close the panel first.
-for (const el of [settingsForm, settingsButton]) {
-  el.addEventListener("mousedown", (e) => {
-    if (e.target !== defaultInput && !settingsForm.hidden) e.preventDefault();
-  });
-}
-settingsForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  closeSettings(true);
-});
-defaultInput.addEventListener("keydown", (e) => {
-  e.stopPropagation();
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "q") quit();
+usageSwitch.addEventListener("change", () => writeUsagePingEnabled(usageSwitch.checked));
+settingsPanel.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
-    closeSettings(false);
+    e.stopPropagation();
+    closeSettings();
   }
 });
-defaultInput.addEventListener("blur", () => {
-  window.setTimeout(() => {
-    if (!document.hasFocus()) return;
-    if (settingsForm.contains(document.activeElement)) return;
-    closeSettings(parseTime(defaultInput.value) !== null);
-  }, 0);
-});
-defaultInput.addEventListener("animationend", () => defaultInput.classList.remove("invalid"));
 
 // A click outside the window (in another app) is the same as Enter: a good
 // time is kept, and the timer starts. A time that is not good is dropped.
-// An open settings panel keeps a good default and closes.
+// Open settings close.
 window.addEventListener("blur", () => {
   // macOS: once the window is not the key window, WebKit does not update
   // :hover and :focus-within, so the corner buttons stayed up. Hide them
@@ -406,7 +384,7 @@ window.addEventListener("blur", () => {
     closeEditor(ok);
     if (ok) start();
   }
-  if (!settingsForm.hidden) closeSettings(parseTime(defaultInput.value) !== null);
+  closeSettings();
 });
 
 const wake = () => note.classList.remove("idle");
@@ -434,10 +412,11 @@ document.addEventListener("keydown", (e) => {
   }
   if ((e.metaKey || e.ctrlKey) && e.key === ",") {
     e.preventDefault();
-    openSettings();
+    if (settingsPanel.hidden) openSettings();
+    else closeSettings();
     return;
   }
-  if (!timeInput.hidden || !settingsForm.hidden) return;
+  if (!timeInput.hidden || !settingsPanel.hidden) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === " ") {
     e.preventDefault();
@@ -465,7 +444,7 @@ let dragged = false;
 note.addEventListener("pointerdown", (e) => {
   dragged = false;
   if (!tauri || e.button !== 0) return;
-  if ((e.target as HTMLElement).closest(".ctl, .corner, .time-input, .settings-input, .settings-save")) return;
+  if ((e.target as HTMLElement).closest(".ctl, .corner, .time-input, .settings-switch")) return;
   const x0 = e.clientX;
   const y0 = e.clientY;
   const onMove = (ev: PointerEvent) => {

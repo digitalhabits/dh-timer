@@ -17,9 +17,10 @@ This is the first version of Digital Habits: Timer in the stores.
 - Click the time and type 25, 25:30, 1:30:00 or 1h 30m to set it. Press
   Enter to start.
 - Type 0 to count up, as a stopwatch.
-- Choose the time the timer starts at in Settings. Choose 0 to open it as a
-  stopwatch.
+- The timer opens at the last time you set, a stopwatch included.
 - A soft chime and a glow when the time is up.
+- Once a day the app sends one anonymous count, with an ID that changes
+  every month, so we know how many people use it. Turn it off in Settings.
 
 ### Internal
 

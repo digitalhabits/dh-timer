@@ -10,20 +10,22 @@
       <button id="close" class="corner close" type="button" aria-label="Close timer" title="Close (⌘Q)">
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
       </button>
+      <!-- Shown only in a store build, and in dev (usage-ping.ts): the one
+           setting is the usage count, and only those builds send it. -->
       <button id="settings-button" class="corner settings-button" type="button" aria-label="Settings"
-        title="Settings (⌘,)" aria-expanded="false" aria-controls="settings">
+        title="Settings (⌘,)" aria-expanded="false" aria-controls="settings" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
           <circle cx="12" cy="12" r="3" />
         </svg>
       </button>
-      <form id="settings" class="settings" hidden>
-        <label for="default-input">Default time</label>
-        <input id="default-input" class="settings-input" type="text" inputmode="numeric"
-          spellcheck="false" autocomplete="off" title="0 counts up, as a stopwatch" />
-        <button class="settings-save" type="submit">Save</button>
-        <p class="settings-hint">0 counts up, as a stopwatch</p>
-      </form>
+      <div id="settings" class="settings" hidden>
+        <label class="settings-switch" title="Once a day, the app sends one anonymous count with an ID that changes every month, so we know how many people use it. Nothing about your timers.">
+          <input id="usage-ping" type="checkbox" />
+          Send anonymous usage count
+        </label>
+        <p class="settings-hint">Once a day, one anonymous count with an ID that changes every month. Nothing about your timers.</p>
+      </div>
       <div class="face">
         <button id="time" class="time" type="button" title="Click to set the time (0 counts up)">10:00</button>
         <input id="time-input" class="time time-input" type="text" inputmode="numeric"
