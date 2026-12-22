@@ -73,7 +73,20 @@ For a release:
 - On Windows and Linux the window is a plain always-on-top window.
 - The window cannot be closed on its own. Quit the app to close it.
 
-## Font
+## Font and icons
 
 The note uses Schibsted Grotesk, under the SIL Open Font License
-(`src/fonts/OFL.txt`).
+(`src/fonts/OFL.txt`), and icons from Lucide (`src/lucide-LICENSE.txt`).
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
+first: we ask you to accept a short contributor agreement.
+
+## Licence
+
+Copyright © Centre for Digital Habits CIC and contributors.
+
+The code is licensed under the GNU General Public License, version 3 only
+(`GPL-3.0-only`). See [`LICENSE`](LICENSE). The licence does not cover our name,
+logos and icons, or those of others. See [`NOTICE.md`](NOTICE.md).

@@ -180,6 +180,13 @@ try {
 
         Write-Host '  [3/4] Staging...' -ForegroundColor Gray
         Copy-Item $exe $staging
+        # The GPL text, and the font's and the icons' licences. --no-bundle
+        # skips the `resources` in tauri.conf.json, so they are copied here.
+        $licences = Join-Path $staging 'licences'
+        New-Item -ItemType Directory -Force -Path $licences | Out-Null
+        Copy-Item (Join-Path $AppRoot 'LICENSE') $licences
+        Copy-Item (Join-Path $AppRoot 'src\fonts\OFL.txt') (Join-Path $licences 'SchibstedGrotesk-OFL.txt')
+        Copy-Item (Join-Path $AppRoot 'src\lucide-LICENSE.txt') $licences
         # Present only when WebView2 is linked dynamically. Harmless either way.
         $loader = Join-Path $AppRoot "src-tauri\target\$target\release\WebView2Loader.dll"
         if (Test-Path $loader) { Copy-Item $loader $staging }

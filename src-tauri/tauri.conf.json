@@ -23,6 +23,11 @@
     "copyright": "Copyright © 2026 Centre for Digital Habits CIC",
     "shortDescription": "Digital Habits: Timer - a small timer that floats above your other windows",
     "targets": ["app", "dmg"],
+    "resources": {
+      "../LICENSE": "licences/LICENSE",
+      "../src/fonts/OFL.txt": "licences/SchibstedGrotesk-OFL.txt",
+      "../src/lucide-LICENSE.txt": "licences/lucide-LICENSE.txt"
+    },
     "macOS": {
       "minimumSystemVersion": "11.0"
     },

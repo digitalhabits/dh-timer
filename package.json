@@ -2,6 +2,7 @@
   "name": "digital-habits-timer",
   "version": "0.2.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "packageManager": "pnpm@9.14.4",
   "type": "module",
   "description": "Digital Habits: Timer — one small timer window that floats above every other window.",
