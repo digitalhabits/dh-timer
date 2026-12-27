@@ -80,13 +80,12 @@ function type(value) {
 const enter = () => q("#time-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 const color = (c) => () => q(`#colors input[value=${c}]`).click();
 
-export const LENGTH = 21;
+export const LENGTH = 17.5;
 const TITLES = [
   [0.2, 2.9, "A timer that stays in sight"],
   [3.1, 6.6, "Click, type, and press Enter"],
   [6.8, 9.7, "Put it anywhere"],
   [9.9, 14.1, "Pick your colour"],
-  [14.3, 18.6, "A soft chime and a glow"],
 ];
 // The pointer: from, to, where.
 const MOVES = [
@@ -111,12 +110,9 @@ const EVENTS = [
   [12.1, color("green")],
   [12.8, color("black")],
   [13.75, () => q("#settings-done").click()],
-  // While the note is out of sight: near the end of a countdown.
-  [14.5, () => { q("#settings-button").click(); color("yellow")(); q("#settings-done").click(); q("#time").click(); type("2s"); enter(); }],
 ];
 const DRAG = [7.7, 8.9];
-const HIDDEN = [14.15, 14.45, 14.55, 14.85]; // the note fades out, and in again
-const END = [18.6, 19.2];
+const END = [14.7, 15.3];
 
 let pointer = { x: 1180, y: 1140 };
 let from = pointer;
@@ -124,7 +120,6 @@ let move = -1;
 let next = 0;
 let hover = 0;
 let last = 0;
-let doneAt = null;
 
 window.frame = (t) => {
   while (next < EVENTS.length && t >= EVENTS[next][0]) EVENTS[next++][1]();
@@ -142,24 +137,17 @@ window.frame = (t) => {
   });
   $("pointer").style.transform = `translate(${pointer.x - 4}px, ${pointer.y - 4}px)`;
   app.style.transform = `translate(${pos.x - ROOM.side * NOTE.scale}px, ${pos.y - ROOM.top * NOTE.scale}px) scale(${NOTE.scale})`;
-  app.style.opacity = t < HIDDEN[1] ? 1 - ease((t - HIDDEN[0]) / (HIDDEN[1] - HIDDEN[0])) : ease((t - HIDDEN[2]) / (HIDDEN[3] - HIDDEN[2]));
 
   // There is no real pointer, so say when it is on the note.
   const on = pointer.x > pos.x && pointer.x < pos.x + NOTE.w * NOTE.scale && pointer.y > pos.y && pointer.y < pos.y + NOTE.h * NOTE.scale;
   hover = clamp01(hover + ((on ? 1 : -1) * (t - last)) / 0.15);
   d.documentElement.style.setProperty("--on", hover);
 
-  const note = q("#note");
-  if (note.classList.contains("done")) {
-    doneAt ??= t;
-    for (const a of d.getAnimations()) { a.pause(); a.currentTime = (t - doneAt) * 1000; }
-  }
-
   const line = TITLES.find(([t0, t1]) => t >= t0 && t <= t1);
   $("title").textContent = line ? line[2] : "";
   $("title").style.opacity = line ? Math.min(ease((t - line[0]) / 0.3), ease((line[1] - t) / 0.3)) : 0;
   // The page behind moves on, and the timer stays.
-  const read = ease((t - 0.7) / 1.8) * 330 + ease((t - 15) / 2) * 330;
+  const read = ease((t - 0.7) / 1.8) * 330;
   $("text").style.transform = `translateY(${-read}px)`;
   $("end").style.opacity = ease((t - END[0]) / (END[1] - END[0]));
   last = t;
