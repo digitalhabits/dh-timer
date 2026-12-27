@@ -1,5 +1,6 @@
 import "./timer.css";
-import { readUsagePingEnabled, startUsagePing, writeUsagePingEnabled } from "./usage-ping";
+import { acceptEula, eulaAccepted } from "./eula";
+import { maybeSendUsagePing, readUsagePingEnabled, startUsagePing, writeUsagePingEnabled } from "./usage-ping";
 
 /**
  * The whole app is this one note: a countdown that floats above every other
@@ -38,6 +39,13 @@ const closeButton = $<HTMLButtonElement>("close");
 const settingsButton = $<HTMLButtonElement>("settings-button");
 const settingsPanel = $<HTMLDivElement>("settings");
 const usageSwitch = $<HTMLInputElement>("usage-ping");
+const usageRow = $<HTMLLabelElement>("usage-row");
+const colors = $<HTMLFieldSetElement>("colors");
+const support = $<HTMLAnchorElement>("support");
+const welcome = $<HTMLDivElement>("welcome");
+const welcomeBody = $<HTMLDivElement>("welcome-body");
+const welcomeAgree = $<HTMLInputElement>("welcome-agree");
+const welcomeContinue = $<HTMLButtonElement>("welcome-continue");
 
 function readDuration(): number {
   try {
@@ -139,7 +147,17 @@ function render() {
   playButton.classList.toggle("is-running", running);
   playButton.setAttribute("aria-label", running ? "Pause" : "Start");
   resetButton.disabled = !running && !done && heldMs === durationMs;
+  renderSupport();
 }
+
+/** The link to support the Centre: not while the timer runs, and only in a note with room for it. */
+function renderSupport() {
+  const { offsetWidth: w, offsetHeight: h } = note;
+  const show = mark === null && w >= 204 && h >= 92 && welcome.hidden && settingsPanel.hidden;
+  support.hidden = !show;
+  note.classList.toggle("with-support", show);
+}
+new ResizeObserver(renderSupport).observe(note);
 
 function tick() {
   if (mark !== null && !isStopwatch() && Date.now() >= mark) finish();
@@ -328,24 +346,51 @@ timeInput.addEventListener("animationend", () => timeInput.classList.remove("inv
 
 // --- Settings ------------------------------------------------------------
 
-/**
- * The one setting is the anonymous usage count (usage-ping.ts). Only a
- * store build sends it, so only a store build, and dev, has the gear.
- */
-const hasSettings = startUsagePing(
+const COLORS = ["yellow", "cream", "blue", "green"];
+const COLOR_KEY = "timer.color";
+
+function readColor(): string {
+  try {
+    const saved = localStorage.getItem(COLOR_KEY);
+    if (saved && COLORS.includes(saved)) return saved;
+  } catch {
+    /* No storage: the first color. */
+  }
+  return COLORS[0];
+}
+
+/** The note's color. timer.css has the colors. */
+function showColor(color: string) {
+  document.documentElement.dataset.color = color;
+  for (const input of colors.querySelectorAll("input")) input.checked = input.value === color;
+}
+showColor(readColor());
+colors.addEventListener("change", (e) => {
+  const color = (e.target as HTMLInputElement).value;
+  showColor(color);
+  try {
+    localStorage.setItem(COLOR_KEY, color);
+  } catch {
+    /* Not kept for next time. */
+  }
+});
+
+/** Only a store build sends the usage count (usage-ping.ts), so only a store build, and dev, has its switch. */
+const hasUsageCount = startUsagePing(
   import.meta.env.PROD ? import.meta.env.VITE_TIMER_STORE : undefined,
   import.meta.env.DEV,
 );
-settingsButton.hidden = !hasSettings;
+usageRow.hidden = !hasUsageCount;
 
 function openSettings() {
-  if (!hasSettings || !settingsPanel.hidden) return;
+  if (!settingsPanel.hidden) return;
   closeEditor(false);
   usageSwitch.checked = readUsagePingEnabled();
   settingsPanel.hidden = false;
   note.classList.add("settings-open");
   settingsButton.setAttribute("aria-expanded", "true");
-  usageSwitch.focus();
+  renderSupport();
+  colors.querySelector<HTMLInputElement>("input:checked")?.focus();
 }
 
 function closeSettings() {
@@ -410,6 +455,8 @@ document.addEventListener("keydown", (e) => {
     quit();
     return;
   }
+  // The timer's keys wait until the welcome note is agreed to.
+  if (!welcome.hidden) return;
   if ((e.metaKey || e.ctrlKey) && e.key === ",") {
     e.preventDefault();
     if (settingsPanel.hidden) openSettings();
@@ -444,7 +491,7 @@ let dragged = false;
 note.addEventListener("pointerdown", (e) => {
   dragged = false;
   if (!tauri || e.button !== 0) return;
-  if ((e.target as HTMLElement).closest(".ctl, .corner, .time-input, .settings-switch")) return;
+  if ((e.target as HTMLElement).closest(".ctl, .corner, .time-input, .settings-switch, .colors, .support, .welcome a, .welcome input, .welcome label, .welcome button")) return;
   const x0 = e.clientX;
   const y0 = e.clientY;
   const onMove = (ev: PointerEvent) => {
@@ -595,5 +642,69 @@ function addResizeStrip(edge: Edge, cursor: string, style: Partial<CSSStyleDecla
 }
 
 if (tauri) STRIPS.forEach((s) => addResizeStrip(s.edge, s.cursor, s.style));
+
+// --- Welcome -------------------------------------------------------------
+
+/**
+ * The first time, the note opens larger and asks for the End User License
+ * Agreement. Continue shrinks it to the timer. In dev it shows each time, as
+ * in To-Do.
+ */
+const WELCOME_WIDTH = 374;
+/** The note's size when the app opens (lib.rs). */
+const NOTE_SIZE = { width: 210, height: 100 };
+
+/** Resize the note. Its top right corner, where the app opens, stays put. */
+async function resizeNote(size: { width: number; height: number }) {
+  const b = await readBounds();
+  if (!b) return;
+  const width = size.width + EXTRA.w;
+  await setBounds({ x: b.x + b.width - width, y: b.y, width, height: size.height + EXTRA.h }, true);
+}
+
+async function openWelcome() {
+  $("welcome-count").hidden = !hasUsageCount;
+  welcomeBody.style.width = `${WELCOME_WIDTH}px`;
+  welcome.hidden = false;
+  note.classList.add("welcome-open");
+  renderSupport();
+  // The text's height is known only once the font is in.
+  await document.fonts.ready;
+  // 2 more each way for the note's border, or the text would scroll.
+  await resizeNote({ width: WELCOME_WIDTH + 2, height: welcomeBody.offsetHeight + 2 }).catch(() => {});
+  welcome.classList.add("ready");
+  welcomeAgree.focus({ preventScroll: true });
+}
+
+function closeWelcome() {
+  acceptEula();
+  void maybeSendUsagePing();
+  welcome.classList.remove("ready");
+  void resizeNote(NOTE_SIZE)
+    .catch(() => {})
+    .then(() => {
+      welcome.hidden = true;
+      note.classList.remove("welcome-open");
+      render();
+    });
+}
+
+welcomeAgree.addEventListener("change", () => {
+  welcomeContinue.disabled = !welcomeAgree.checked;
+});
+welcomeContinue.addEventListener("click", closeWelcome);
+
+if (import.meta.env.DEV || !eulaAccepted()) void openWelcome();
+
+// --- Links ---------------------------------------------------------------
+
+// lib.rs has the addresses, and opens them in the browser.
+note.addEventListener("click", (e) => {
+  const link = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-page]");
+  if (!link) return;
+  e.preventDefault();
+  if (tauri) void tauri.core.invoke("open_page", { page: link.dataset.page });
+  else window.open(link.href, "_blank", "noopener");
+});
 
 render();

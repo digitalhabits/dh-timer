@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The timer window: move it, resize it from its edges, and quit the app.",
+  "description": "The timer window: move it, resize it from its edges, quit the app, and open the web pages it links to.",
   "windows": [
     "main"
   ],
@@ -10,6 +10,7 @@
     "core:window:allow-start-dragging",
     "core:window:allow-set-size",
     "core:window:allow-set-position",
-    "allow-quit-timer"
+    "allow-quit-timer",
+    "allow-open-page"
   ]
 }

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="240 204 544 628">
+  <!-- The stopwatch of src-tauri/app-icon.svg, without its tile and white face, so the note shows through. -->
+  <g fill="none" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="512" cy="560" r="250" stroke="#1e2d3e"/>
+    <path d="M462 226h100" stroke="#1e2d3e"/>
+    <path d="M512 420v140l88 51" stroke="#2b5a78"/>
+  </g>
+</svg>

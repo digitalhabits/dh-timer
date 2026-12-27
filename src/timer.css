@@ -10,11 +10,55 @@
   --ink: #1b3d4a;
   --ink-soft: #47616a;
   --accent: #005d53;
-  --well: #f2e79e;
-  --well-border: rgba(120, 100, 35, 0.28);
   --button: rgba(255, 254, 245, 0.88);
   --button-hover: #ffffff;
   color-scheme: light;
+}
+
+/* The note's colors, chosen in the settings (main.ts). glow is the note at
+   its brightest when the time is up; shade is its border and shadow. */
+:root,
+[data-color="yellow"] {
+  --top: #fff6b6;
+  --bottom: #fffbd4;
+  --glow-top: #ffe46b;
+  --glow-bottom: #fff3a0;
+  --edge: rgba(190, 165, 60, 0.3);
+  --shade: 90, 72, 10;
+  --well: #f2e79e;
+  --well-border: rgba(120, 100, 35, 0.28);
+}
+/* The cream of Mail, To-Do and the icons' tiles. */
+[data-color="cream"] {
+  --top: #faf8f5;
+  --bottom: #fdfcfa;
+  --glow-top: #f7d3ba;
+  --glow-bottom: #fbe9dc;
+  --edge: rgba(27, 61, 74, 0.16);
+  --shade: 40, 42, 44;
+  --well: #ece8e1;
+  --well-border: rgba(27, 61, 74, 0.16);
+}
+/* The blue behind Focus's boat. */
+[data-color="blue"] {
+  --top: #e6eef2;
+  --bottom: #eff5f8;
+  --glow-top: #b0d2e4;
+  --glow-bottom: #cfe3ee;
+  --edge: rgba(43, 90, 120, 0.24);
+  --shade: 20, 50, 70;
+  --well: #d0dfe7;
+  --well-border: rgba(43, 90, 120, 0.22);
+}
+[data-color="green"] {
+  --top: #def0e9;
+  --bottom: #edf7f3;
+  --glow-top: #a7ded2;
+  --glow-bottom: #c4e9dc;
+  --edge: rgba(0, 93, 83, 0.22);
+  --shade: 10, 60, 50;
+  --well: #c6e3d9;
+  --well-border: rgba(0, 93, 83, 0.2);
 }
 
 * {
@@ -43,8 +87,8 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, #fffbd4 0%, #fff6b6 100%);
-  border: 1px solid rgba(190, 165, 60, 0.3);
+  background: linear-gradient(180deg, var(--top) 0%, var(--bottom) 100%);
+  border: 1px solid var(--edge);
   border-radius: 8px;
   overflow: hidden;
   /* The time grows with the note (cqw, cqh). */
@@ -56,9 +100,9 @@ body {
 html.note-room .note {
   inset: 4px 10px 16px;
   box-shadow:
-    0 1px 1px rgba(90, 72, 10, 0.08),
-    0 3px 6px -1px rgba(90, 72, 10, 0.14),
-    0 9px 14px -6px rgba(90, 72, 10, 0.24);
+    0 1px 1px rgba(var(--shade), 0.08),
+    0 3px 6px -1px rgba(var(--shade), 0.14),
+    0 9px 14px -6px rgba(var(--shade), 0.24);
 }
 
 .face {
@@ -140,8 +184,8 @@ button.time:hover {
 }
 
 @keyframes glow {
-  0%, 100% { background: linear-gradient(180deg, #fffbd4 0%, #fff6b6 100%); }
-  50% { background: linear-gradient(180deg, #fff3a0 0%, #ffe46b 100%); }
+  0%, 100% { background: linear-gradient(180deg, var(--top) 0%, var(--bottom) 100%); }
+  50% { background: linear-gradient(180deg, var(--glow-top) 0%, var(--glow-bottom) 100%); }
 }
 
 /* --- Controls: only while the pointer is on the note -------------------- */
@@ -307,8 +351,8 @@ button.time:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 18px 12px 8px;
+  gap: 12px;
+  padding: 14px 4px 8px;
   font-size: 12px;
   font-weight: 500;
   color: var(--ink-soft);
@@ -342,21 +386,248 @@ button.time:hover {
   outline-offset: 1px;
 }
 
-.settings-hint {
-  max-width: 34ch;
-  margin: 0;
-  font-size: 11px;
-  font-weight: 450;
-  line-height: 1.3;
-  text-align: center;
-  opacity: 0.8;
+.settings-switch[hidden] {
+  display: none;
 }
-/* Below the default size there is no room for the hint: the switch's
-   tooltip says the same. */
-@container (max-height: 79px) {
-  .settings-hint {
-    display: none;
-  }
+
+.colors {
+  display: flex;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.colors input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid rgba(27, 61, 74, 0.28);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.colors input[value="yellow"] { background: #fff3a0; }
+.colors input[value="cream"] { background: #faf8f5; }
+.colors input[value="blue"] { background: #cfe0ea; }
+.colors input[value="green"] { background: #c0e4d8; }
+.colors input:checked {
+  box-shadow: 0 0 0 2px var(--bottom), 0 0 0 3.5px var(--accent);
+}
+.colors input:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* --- Support: a line under the time while the timer does not run -------- */
+
+/* The time and the controls move up for it. */
+.note.with-support {
+  padding-bottom: 17px;
+}
+.note.with-support .controls {
+  bottom: 23px;
+}
+
+.support {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  text-decoration: none;
+  cursor: pointer;
+}
+.support[hidden] {
+  display: none;
+}
+.support:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.support:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+.support svg {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}
+.support:hover svg {
+  fill: var(--accent);
+}
+
+/* --- Welcome: shown once, over the whole note --------------------------- */
+
+.welcome {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: auto;
+  /* Until the window has the right size (main.ts). */
+  opacity: 0;
+}
+.welcome.ready {
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+.welcome[hidden] {
+  display: none;
+}
+
+/* main.ts sets the width, and makes the note as high as this. No max-width:
+   it is measured while the window is still small. */
+.welcome-body {
+  margin: 0 auto;
+  padding: 26px 24px 22px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+/* As in Focus: "Digital Habits" and the name are equally wide, and together as
+   tall as the logo. All of it scales from this font size. */
+.welcome-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.26em;
+  font-size: 44px;
+}
+.welcome-heading img {
+  height: 1.18em;
+}
+.welcome h1 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 1em;
+  font-weight: 400;
+  letter-spacing: -0.024em;
+  line-height: 0.8;
+}
+.welcome h1 span {
+  display: block;
+  margin: 0 0 0.4em 0.08em;
+  font-family: "Schibsted Grotesk", sans-serif;
+  font-size: 0.275em;
+  font-weight: 600;
+  letter-spacing: 0.078em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.welcome p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.welcome .welcome-lead {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.welcome h2 {
+  margin: 16px 0 3px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.welcome a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.welcome p a {
+  white-space: nowrap;
+}
+.welcome-about {
+  margin-top: 22px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid rgba(var(--shade), 0.16);
+}
+.welcome-about h2:first-child {
+  margin-top: 0;
+}
+
+/* The whole row ticks the box, except the link. */
+.welcome-agree {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 8px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.welcome-agree input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 1.5px solid rgba(27, 61, 74, 0.45);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.6) center / 16px no-repeat;
+  cursor: pointer;
+}
+.welcome-agree:hover input {
+  border-color: var(--accent);
+}
+.welcome-agree input:checked {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8'/%3E%3C/svg%3E");
+}
+.welcome-continue {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 560;
+  cursor: pointer;
+}
+.welcome-continue:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.welcome :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.welcome-agree input:focus-visible {
+  border-radius: 7px;
+}
+.welcome .welcome-continue:focus-visible {
+  border-radius: 999px;
+}
+
+.note.welcome-open .face,
+.note.welcome-open .controls,
+.note.welcome-open .settings-button {
+  visibility: hidden;
 }
 
 /* Strips on the note's edges that resize the window (main.ts). Above the

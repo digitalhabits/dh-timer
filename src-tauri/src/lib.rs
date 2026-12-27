@@ -17,8 +17,8 @@ const LABEL: &str = "main";
 
 /// The note, in points. On macOS the clear window is larger than the note,
 /// with room for the note's shadow (timer.css, `note-room`).
-const NOTE_WIDTH: f64 = 190.0;
-const NOTE_HEIGHT: f64 = 84.0;
+const NOTE_WIDTH: f64 = 210.0;
+const NOTE_HEIGHT: f64 = 100.0;
 #[cfg(target_os = "macos")]
 const ROOM_X: f64 = 20.0;
 #[cfg(target_os = "macos")]
@@ -164,6 +164,40 @@ fn quit_timer(app: tauri::AppHandle) {
   app.exit(0);
 }
 
+/// The note's links. The page names one of these and can open
+/// nothing else.
+#[tauri::command]
+fn open_page(page: &str) -> Result<(), String> {
+  let url = match page {
+    "eula" => "https://digitalhabits.org/eula",
+    "privacy" => "https://digitalhabits.org/privacy-policy#usage-count",
+    "home" => "https://digitalhabits.org",
+    "support" => "https://digitalhabits.org/support",
+    _ => return Err(format!("no such page: {page}")),
+  };
+  open_in_browser(url)
+}
+
+/// NSWorkspace, not `/usr/bin/open`, which can fail in the App Store's
+/// sandbox (the same as To-Do's opener.rs).
+#[cfg(target_os = "macos")]
+fn open_in_browser(url: &str) -> Result<(), String> {
+  use objc2_app_kit::NSWorkspace;
+  use objc2_foundation::{NSString, NSURL};
+
+  let ns_url = NSURL::URLWithString(&NSString::from_str(url)).ok_or("not a URL")?;
+  if NSWorkspace::sharedWorkspace().openURL(&ns_url) {
+    Ok(())
+  } else {
+    Err(format!("could not open {url}"))
+  }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn open_in_browser(url: &str) -> Result<(), String> {
+  tauri_plugin_opener::open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let builder = tauri::Builder::default();
@@ -177,7 +211,7 @@ pub fn run() {
       place_top_right(&win);
       Ok(())
     })
-    .invoke_handler(tauri::generate_handler![quit_timer])
+    .invoke_handler(tauri::generate_handler![quit_timer, open_page])
     .build(tauri::generate_context!())
     .expect("error while running Digital Habits: Timer")
     .run(|_app, _event| {

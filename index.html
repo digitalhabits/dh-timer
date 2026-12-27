@@ -10,21 +10,50 @@
       <button id="close" class="corner close" type="button" aria-label="Close timer" title="Close (⌘Q)">
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
       </button>
-      <!-- Shown only in a store build, and in dev (usage-ping.ts): the one
-           setting is the usage count, and only those builds send it. -->
       <button id="settings-button" class="corner settings-button" type="button" aria-label="Settings"
-        title="Settings (⌘,)" aria-expanded="false" aria-controls="settings" hidden>
+        title="Settings (⌘,)" aria-expanded="false" aria-controls="settings">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
           <circle cx="12" cy="12" r="3" />
         </svg>
       </button>
       <div id="settings" class="settings" hidden>
-        <label class="settings-switch" title="Once a day, the app sends one anonymous count with an ID that changes every month, so we know how many people use it. Nothing about your timers.">
+        <fieldset id="colors" class="colors">
+          <legend class="visually-hidden">Background</legend>
+          <input type="radio" name="color" value="yellow" aria-label="Yellow" title="Yellow" />
+          <input type="radio" name="color" value="cream" aria-label="Cream" title="Cream" />
+          <input type="radio" name="color" value="blue" aria-label="Blue" title="Blue" />
+          <input type="radio" name="color" value="green" aria-label="Green" title="Green" />
+        </fieldset>
+        <!-- Only in a store build, and in dev: only those send the count (usage-ping.ts). -->
+        <label id="usage-row" class="settings-switch" title="Once a day, the app sends one anonymous count with an ID that changes every month, so we know how many people use it. Nothing about your timers.">
           <input id="usage-ping" type="checkbox" />
           Send anonymous usage count
         </label>
-        <p class="settings-hint">Once a day, one anonymous count with an ID that changes every month. Nothing about your timers.</p>
+      </div>
+      <!-- Shown once, before the timer (main.ts). -->
+      <div id="welcome" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden>
+        <div id="welcome-body" class="welcome-body">
+          <div class="welcome-heading">
+            <img src="/src/timer-logo.svg" alt="" />
+            <h1 id="welcome-title"><span>Digital Habits</span> Timer</h1>
+          </div>
+          <p class="welcome-lead">A simple timer that stays visible on your screen.</p>
+          <div class="welcome-about">
+            <h2>Private by design</h2>
+            <p>We collect no personal data.<span id="welcome-count"> We only count how many people use Timer. You can
+              turn that off in Settings.</span>
+              <a href="https://digitalhabits.org/privacy-policy#usage-count" data-page="privacy">Privacy Policy</a></p>
+            <h2>Made by a not-for-profit</h2>
+            <p>The <a href="https://digitalhabits.org" data-page="home">Centre for Digital Habits</a> works with
+              researchers at Oxford, Copenhagen and Maastricht.</p>
+          </div>
+          <label class="welcome-agree">
+            <input id="welcome-agree" type="checkbox" />
+            <span>I agree to the <a href="https://digitalhabits.org/eula" data-page="eula">End User License Agreement</a></span>
+          </label>
+          <button id="welcome-continue" class="welcome-continue" type="button" disabled>Continue</button>
+        </div>
       </div>
       <div class="face">
         <button id="time" class="time" type="button" title="Click to set the time (0 counts up)">10:00</button>
@@ -40,6 +69,11 @@
           <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
         </button>
       </div>
+      <!-- Not while the timer runs, nor in a small note (main.ts). -->
+      <a id="support" class="support" href="https://digitalhabits.org/support" data-page="support" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.2 12.6a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z" /></svg>
+        Support the Centre for Digital Habits
+      </a>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

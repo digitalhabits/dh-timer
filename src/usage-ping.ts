@@ -9,11 +9,13 @@
  *
  * Only a store build sends it: scripts/build-mas-package.cjs and
  * scripts/build-win-store.ps1 set VITE_TIMER_STORE, which is also the
- * platform sent. Never when the user turned it off in Settings ("Send
+ * platform sent. Never before the welcome note is agreed to (eula.ts), or when the user turned it off in Settings ("Send
  * anonymous usage count"). The key is a random id replaced each calendar
  * month, so two months of one install cannot be joined. Nothing about the
  * times set is sent.
  */
+
+import { eulaAccepted } from "./eula";
 
 const PING_URL = "https://plan.digitalhabits.org/api/ping";
 const PING_STATE_KEY = "timer.usage-ping";
@@ -89,10 +91,10 @@ function randomUuid(): string {
 }
 
 /** Send today's count, unless it went already or is not allowed. */
-async function maybeSendUsagePing(): Promise<void> {
+export async function maybeSendUsagePing(): Promise<void> {
   const today = utcToday();
   if (!store || sentDay === today || inFlight) return;
-  if (!readUsagePingEnabled()) return;
+  if (!eulaAccepted() || !readUsagePingEnabled()) return;
 
   const stored = readState();
   if (stored.lastDay === today) {
