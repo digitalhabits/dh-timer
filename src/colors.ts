@@ -115,7 +115,7 @@ function mixedColors(): Record<string, string> {
     "--box": faint(0.08),
     "--logo": ui,
     "--hands": ui,
-    "color-scheme": dark ? "dark" : "light",
+    "--scheme": dark ? "dark" : "light",
   };
 }
 

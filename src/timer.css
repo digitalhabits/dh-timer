@@ -73,7 +73,7 @@
   --glow-bottom: #183b34;
   --edge: rgba(255, 255, 255, 0.18);
   --shade: 0, 0, 0;
-  color-scheme: dark;
+  --scheme: dark;
 }
 /* Custom: colors.ts sets the rest. */
 [data-color="custom"] {
@@ -100,6 +100,9 @@ body {
 
 /* The same sticky note as the To-Do focus window. */
 .note {
+  /* Not on the page itself: a dark page can get a dark background, and the
+     window has to stay clear around the note. */
+  color-scheme: var(--scheme, light);
   position: fixed;
   inset: 0;
   display: flex;
