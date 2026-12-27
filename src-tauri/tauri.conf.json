@@ -21,7 +21,7 @@
     "active": true,
     "category": "Productivity",
     "copyright": "Copyright © 2026 Centre for Digital Habits CIC",
-    "shortDescription": "Digital Habits: Timer - a small timer that floats above your other windows",
+    "shortDescription": "Digital Habits: Timer - a simple timer that stays visible on your screen",
     "targets": ["app", "dmg"],
     "resources": {
       "../LICENSE": "licences/LICENSE",

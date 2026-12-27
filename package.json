@@ -5,7 +5,7 @@
   "license": "GPL-3.0-only",
   "packageManager": "pnpm@9.14.4",
   "type": "module",
-  "description": "Digital Habits: Timer — one small timer window that floats above every other window.",
+  "description": "Digital Habits: Timer — a simple timer that stays visible on your screen.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/digitalhabits/dh-timer.git"

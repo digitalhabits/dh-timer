@@ -1,8 +1,8 @@
 # Digital Habits: Timer
 
-One small timer that floats above every other window. The app has one
-window: a sticky note with a countdown. It has no title bar and no other
-windows.
+A simple timer that stays visible on your screen. The app has one window: a
+sticky note with a countdown, on top of your other windows. It has no title
+bar and no other windows.
 
 ## Use
 
@@ -14,13 +14,15 @@ windows.
 - Drag the note from any point to move it.
 - Drag the left, right or bottom edge, or a lower corner, to resize it.
 - Click the round button at the top left, or push ⌘Q, to quit.
-- In the store apps, click the gear at the top right, or push ⌘,, to turn
-  off the anonymous usage count.
+- Click the gear at the top right, or push ⌘,, to choose the colour. In the
+  store apps, you can also turn off the anonymous usage count there.
+- The first time, agree to the licence agreement on the welcome note.
 - The app opens at the last time you set, or as a stopwatch if that was
   `0`. The first time, it opens at 10 minutes.
 
-The height of the note sets the size of the digits. A narrower note has less
-room at the sides. The digits get smaller only when they touch the sides.
+The width of the note sets the size of the digits, and its height the room
+above and below them. The digits get smaller in a short note only when there
+is almost no room left. The app opens at the size you last gave the note.
 
 When the time is up, the app plays a chime and the note glows. A time that
 you type is kept, also after you quit. Reset goes back to it.

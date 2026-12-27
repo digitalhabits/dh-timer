@@ -153,7 +153,7 @@ try {
     <Application Id="App" Executable="digital-habits-timer.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="Digital Habits: Timer"
-        Description="A small timer that floats above your other windows."
+        Description="A simple timer that stays visible on your screen."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.scale-100.png"
         Square44x44Logo="Assets\Square44x44Logo.scale-100.png">
@@ -165,8 +165,8 @@ try {
     </Application>
   </Applications>
 
-  <!-- runFullTrust and nothing else: the timer keeps only its last time and
-       its usage-count setting, in the webview's own storage. -->
+  <!-- runFullTrust and nothing else: the timer keeps only its last time,
+       size and settings, in the webview's own storage. -->
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
   </Capabilities>
