@@ -1,6 +1,6 @@
 [package]
 name = "digital-habits-timer"
-version = "0.2.0"
+version = "0.3.0"
 description = "Digital Habits: Timer — a simple timer that stays visible on your screen"
 authors = ["Digital Habits"]
 license = "GPL-3.0-only"
