@@ -29,6 +29,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# On GitHub this starts from PowerShell 7, whose module folders come along and
+# hide the ones Windows PowerShell needs, such as for Get-AuthenticodeSignature.
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath"
+}
+
 $AppRoot = Split-Path $PSScriptRoot -Parent
 Push-Location $AppRoot
 
