@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<!--
+  The store video, 1920 x 1080. The timer is the app's own page in a frame,
+  and its own code does what the pointer does. make.mjs steps the clock and
+  calls frame(t) for each picture, so the motion is the same each time.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Timer store video</title>
+<link rel="stylesheet" href="/src/timer.css" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body { --ink: #1b3d4a; position: relative; background: #f5f1ea; color: var(--ink); font-family: "Schibsted Grotesk", sans-serif; -webkit-font-smoothing: antialiased; }
+  body::before { content: ""; position: absolute; top: 0; right: 0; width: 20%; height: 24%; background: radial-gradient(ellipse 90% 95% at 100% 0, rgba(167,222,210,0.7), rgba(167,222,210,0.24) 45%, rgba(167,222,210,0) 100%); }
+  .title { position: absolute; left: 0; right: 0; top: 74px; font: 400 80px/1.14 Georgia, serif; letter-spacing: -0.03em; text-align: center; opacity: 0; }
+  .doc { position: absolute; left: 360px; top: 236px; width: 1200px; height: 770px; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(27,61,74,0.14), 0 22px 54px rgba(27,61,74,0.13); }
+  .bar { position: relative; z-index: 1; height: 50px; display: flex; align-items: center; gap: 9px; padding-left: 18px; background: #eceef1; border-bottom: 1px solid #d9dce1; }
+  .bar i { width: 14px; height: 14px; border-radius: 50%; }
+  .text { padding: 70px 150px; }
+  .text b { display: block; width: 40%; height: 24px; margin: 0 0 40px; border-radius: 5px; background: var(--ink); opacity: 0.8; }
+  .text s { display: block; height: 13px; margin-bottom: 23px; border-radius: 7px; background: #d9dcdd; }
+  iframe { position: absolute; left: 0; top: 0; border: 0; background: transparent; transform-origin: 0 0; }
+  #pointer { position: absolute; left: 0; top: 0; width: 44px; }
+  #end { position: absolute; z-index: 5; inset: 0; background: #f5f1ea; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; }
+  #end .name { display: flex; align-items: center; gap: 44px; }
+  #end svg { height: 200px; }
+  #end small { display: block; margin: 0 0 22px 6px; font-size: 39px; font-weight: 600; letter-spacing: 0.078em; line-height: 1; text-transform: uppercase; }
+  #end strong { display: block; font: 400 148px/0.8 Georgia, serif; letter-spacing: -0.024em; }
+  #end p { margin: 80px 0 0; font-size: 46px; color: rgba(27, 61, 74, 0.8); }
+</style>
+</head>
+<body>
+<div class="title" id="title"></div>
+<div class="doc"><div class="bar"><i style="background:#ee6a5f"></i><i style="background:#f5bd4f"></i><i style="background:#61c454"></i></div><div class="text" id="text"></div></div>
+<iframe id="app"></iframe>
+<svg id="pointer" viewBox="0 0 22 30"><path d="M2 2v21l5-4.6 3.4 8 4-1.7-3.4-7.9H18z" fill="#111" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/></svg>
+<div id="end">
+  <div class="name">
+    <svg viewBox="240 204 544 628" fill="none" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"><path d="M462 226h100M262 560a250 250 0 1 0 500 0a250 250 0 1 0-500 0" stroke="#1e2d3e"/><path d="M512 420v140l88 51" stroke="#2b5a78"/></svg>
+    <div><small>Digital Habits</small><strong>Timer</strong></div>
+  </div>
+  <p>A simple timer that stays visible on your screen</p>
+</div>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const ease = (v) => { v = clamp01(v); return v * v * (3 - 2 * v); };
+
+$("text").innerHTML = [0, 1, 2].map(() => "<b></b>" + [92, 97, 88, 95, 60, 94, 90, 97, 85, 70, 96, 89, 45].map((w) => `<s style="width:${w}%"></s>`).join("")).join('<div style="height:50px"></div>');
+
+// The note, and the room its window has for the shadow (lib.rs).
+const NOTE = { w: 210, h: 106, scale: 2.5 };
+const ROOM = { side: 10, top: 4, bottom: 16 };
+const A = { x: 1130, y: 330 }; // where the note starts
+const B = { x: 250, y: 660 }; // where it is dragged to
+const app = $("app");
+app.style.width = `${NOTE.w + 2 * ROOM.side}px`;
+app.style.height = `${NOTE.h + ROOM.top + ROOM.bottom}px`;
+localStorage.setItem("timer.duration-ms", String(10 * 60_000));
+localStorage.setItem("timer.color", "yellow");
+app.src = "/";
+let d;
+const q = (s) => d.querySelector(s);
+let pos = { ...A };
+
+/** Where the middle of one of the app's elements is on the stage. */
+function at(selector, dx = 0, dy = 0) {
+  const r = q(selector).getBoundingClientRect();
+  return {
+    x: pos.x + (r.left + r.width / 2 - ROOM.side + dx) * NOTE.scale,
+    y: pos.y + (r.top + r.height / 2 - ROOM.top + dy) * NOTE.scale,
+  };
+}
+function type(value) {
+  q("#time-input").value = value;
+  q("#time-input").dispatchEvent(new Event("input", { bubbles: true }));
+}
+const enter = () => q("#time-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+const color = (c) => () => q(`#colors input[value=${c}]`).click();
+
+export const LENGTH = 21;
+const TITLES = [
+  [0.2, 2.9, "A timer that stays in sight"],
+  [3.1, 6.6, "Click, type, and press Enter"],
+  [6.8, 9.7, "Put it anywhere"],
+  [9.9, 14.1, "Pick your colour"],
+  [14.3, 18.6, "A soft chime and a glow"],
+];
+// The pointer: from, to, where.
+const MOVES = [
+  [2.9, 3.8, () => at("#time", 20, 10)],
+  [5.0, 5.7, () => ({ x: 1010, y: 800 })],
+  [6.7, 7.4, () => at("#time", -40, 34)],
+  [9.8, 10.5, () => at("#settings-button")],
+  [10.9, 11.3, () => at("#colors input[value=blue]")],
+  [11.7, 12.0, () => at("#colors input[value=green]")],
+  [12.4, 12.7, () => at("#colors input[value=black]")],
+  [13.2, 13.6, () => at("#settings-done")],
+  [14.0, 14.7, () => ({ x: 1180, y: 1140 })],
+];
+const EVENTS = [
+  [4.0, () => q("#time").click()],
+  [4.35, () => type("2")],
+  [4.6, () => type("25")],
+  [5.0, enter],
+  // Without the keyboard's focus ring, which a click with a pointer does not give.
+  [10.7, () => { q("#settings-button").click(); d.activeElement.blur(); }],
+  [11.4, color("blue")],
+  [12.1, color("green")],
+  [12.8, color("black")],
+  [13.75, () => q("#settings-done").click()],
+  // While the note is out of sight: near the end of a countdown.
+  [14.5, () => { q("#settings-button").click(); color("yellow")(); q("#settings-done").click(); q("#time").click(); type("2s"); enter(); }],
+];
+const DRAG = [7.7, 8.9];
+const HIDDEN = [14.15, 14.45, 14.55, 14.85]; // the note fades out, and in again
+const END = [18.6, 19.2];
+
+let pointer = { x: 1180, y: 1140 };
+let from = pointer;
+let move = -1;
+let next = 0;
+let hover = 0;
+let last = 0;
+let doneAt = null;
+
+window.frame = (t) => {
+  while (next < EVENTS.length && t >= EVENTS[next][0]) EVENTS[next++][1]();
+
+  const drag = ease((t - DRAG[0]) / (DRAG[1] - DRAG[0]));
+  const before = pos;
+  pos = { x: A.x + (B.x - A.x) * drag, y: A.y + (B.y - A.y) * drag };
+  if (t > DRAG[0] && t <= DRAG[1] + 0.05) pointer = { x: pointer.x + pos.x - before.x, y: pointer.y + pos.y - before.y };
+  MOVES.forEach(([t0, t1, to], i) => {
+    if (t < t0 || t > t1 + 0.05) return;
+    if (move !== i) { move = i; from = pointer; }
+    const k = ease((t - t0) / (t1 - t0));
+    const goal = to();
+    pointer = { x: from.x + (goal.x - from.x) * k, y: from.y + (goal.y - from.y) * k };
+  });
+  $("pointer").style.transform = `translate(${pointer.x - 4}px, ${pointer.y - 4}px)`;
+  app.style.transform = `translate(${pos.x - ROOM.side * NOTE.scale}px, ${pos.y - ROOM.top * NOTE.scale}px) scale(${NOTE.scale})`;
+  app.style.opacity = t < HIDDEN[1] ? 1 - ease((t - HIDDEN[0]) / (HIDDEN[1] - HIDDEN[0])) : ease((t - HIDDEN[2]) / (HIDDEN[3] - HIDDEN[2]));
+
+  // There is no real pointer, so say when it is on the note.
+  const on = pointer.x > pos.x && pointer.x < pos.x + NOTE.w * NOTE.scale && pointer.y > pos.y && pointer.y < pos.y + NOTE.h * NOTE.scale;
+  hover = clamp01(hover + ((on ? 1 : -1) * (t - last)) / 0.15);
+  d.documentElement.style.setProperty("--on", hover);
+
+  const note = q("#note");
+  if (note.classList.contains("done")) {
+    doneAt ??= t;
+    for (const a of d.getAnimations()) { a.pause(); a.currentTime = (t - doneAt) * 1000; }
+  }
+
+  const line = TITLES.find(([t0, t1]) => t >= t0 && t <= t1);
+  $("title").textContent = line ? line[2] : "";
+  $("title").style.opacity = line ? Math.min(ease((t - line[0]) / 0.3), ease((line[1] - t) / 0.3)) : 0;
+  // The page behind moves on, and the timer stays.
+  const read = ease((t - 0.7) / 1.8) * 330 + ease((t - 15) / 2) * 330;
+  $("text").style.transform = `translateY(${-read}px)`;
+  $("end").style.opacity = ease((t - END[0]) / (END[1] - END[0]));
+  last = t;
+};
+window.LENGTH = LENGTH;
+window.begin = () => {
+  d = app.contentDocument;
+  d.documentElement.classList.add("note-room");
+  q("#welcome-agree").click(); // `pnpm dev` shows the welcome note each time
+  q("#welcome-continue").click();
+  const style = d.createElement("style");
+  style.textContent = `
+    *, *::before, *::after { transition: none !important; }
+    .note.note { --size: var(--fit) !important; }
+    .note .face { transform: none !important; }
+    .note .corner, .note .controls, .note .support { opacity: var(--on) !important; }
+    .note.editing .controls, .note.editing .support { opacity: 0 !important; }`;
+  d.head.append(style);
+};
+</script>
+</body>
+</html>
