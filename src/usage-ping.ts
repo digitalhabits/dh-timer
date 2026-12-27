@@ -7,8 +7,8 @@
  * A window left open sends nothing more; the hourly timer only retries a day
  * whose send failed.
  *
- * Only a store build sends it: scripts/build-mas-package.cjs and
- * scripts/build-win-store.ps1 set VITE_TIMER_STORE, which is also the
+ * Only a build for release sends it: the scripts for the stores and for the
+ * direct downloads (scripts/build-*) set VITE_TIMER_STORE, which is also the
  * platform sent. Never before the welcome note is agreed to (eula.ts), or when the user turned it off in Settings ("Send
  * anonymous usage count"). The key is a random id replaced each calendar
  * month, so two months of one install cannot be joined. Nothing about the
@@ -129,7 +129,7 @@ export async function maybeSendUsagePing(): Promise<void> {
  * Count the day when the app opens or its window comes to the front; retry
  * a failed send hourly. `build` is VITE_TIMER_STORE of a production build
  * (main.ts), else undefined. Says whether this build has the setting: a
- * store build, or dev, which shows it but sends nothing.
+ * build for release, or dev, which shows it but sends nothing.
  */
 export function startUsagePing(build: string | undefined, dev: boolean): boolean {
   if (build !== "mac" && build !== "windows") return dev;

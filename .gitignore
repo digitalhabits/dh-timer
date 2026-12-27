@@ -6,5 +6,6 @@ src-tauri/gen/schemas
 for-distribution
 msix-build
 src-tauri/tauri.appstore.temp.conf.json
+src-tauri/tauri.signing.temp.conf.json
 src-tauri/entitlements.mas.temp.plist
 .env.local

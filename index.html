@@ -32,11 +32,13 @@
           <label><input id="custom-background" type="color" /> Background</label>
           <label><input id="custom-text" type="color" /> Text</label>
         </div>
-        <!-- Only in a store build, and in dev: only those send the count (usage-ping.ts). -->
+        <!-- Only in a build for release, and in dev: only those send the count (usage-ping.ts). -->
         <label id="usage-row" class="settings-switch" title="Once a day, the app sends one anonymous count with an ID that changes every month, so we know how many people use it. Nothing about your timers.">
           <input id="usage-ping" type="checkbox" />
           Send anonymous usage count
         </label>
+        <!-- Only in a copy that is not from a store, when there is a newer version (main.ts). -->
+        <button id="settings-update" class="settings-done settings-update" type="button" hidden></button>
         <button id="settings-done" class="settings-done" type="button">Done</button>
       </div>
       <!-- Shown once, before the timer (main.ts). -->
@@ -86,6 +88,8 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.2 12.6a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z" /></svg>
         Support the Centre for Digital Habits
       </a>
+      <!-- In its place when there is a newer version (main.ts). -->
+      <button id="update" class="support update" type="button" hidden></button>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

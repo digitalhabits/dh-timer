@@ -16,6 +16,8 @@
     "typecheck": "tsc --noEmit",
     "app:dev": "tauri dev",
     "app:build": "tauri build",
+    "app:build:direct": "bash scripts/build-direct-mac.sh",
+    "app:build:direct:win": "powershell -ExecutionPolicy Bypass -File ./scripts/build-direct-win.ps1",
     "app:build:mas": "node scripts/build-mas-package.cjs",
     "app:build:win-store": "powershell -ExecutionPolicy Bypass -File ./scripts/build-win-store.ps1",
     "tauri": "tauri"

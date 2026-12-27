@@ -444,6 +444,14 @@ button.time:hover {
   color: var(--ui, var(--accent));
   cursor: pointer;
 }
+/* Across from Done. */
+.settings-update {
+  right: auto;
+  left: 5px;
+}
+.settings-update[hidden] {
+  display: none;
+}
 .settings-done:hover {
   background: rgba(var(--tint), 0.08);
 }
@@ -557,6 +565,14 @@ button.time:hover {
   color: var(--ui-soft, var(--ink-soft));
   text-decoration: none;
   cursor: pointer;
+}
+.update {
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--ui, var(--accent));
 }
 .support[hidden] {
   display: none;

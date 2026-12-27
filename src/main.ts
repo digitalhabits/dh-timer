@@ -47,6 +47,8 @@ const customRow = $<HTMLDivElement>("custom-colors");
 const customBackground = $<HTMLInputElement>("custom-background");
 const customText = $<HTMLInputElement>("custom-text");
 const support = $<HTMLAnchorElement>("support");
+const updateLine = $<HTMLButtonElement>("update");
+const settingsUpdate = $<HTMLButtonElement>("settings-update");
 const welcome = $<HTMLDivElement>("welcome");
 const welcomeBody = $<HTMLDivElement>("welcome-body");
 const welcomeAgree = $<HTMLInputElement>("welcome-agree");
@@ -157,16 +159,33 @@ function render() {
   renderSupport();
 }
 
+/** A newer version, for a copy that is not from a store ("Updates" below). */
+let update: { state: "none" | "installing" | "failed" } | { state: "found"; version: string } = { state: "none" };
+
+function updateText(): string {
+  if (update.state === "found") return `Update to ${update.version}`;
+  if (update.state === "installing") return "Updating…";
+  if (update.state === "failed") return "Update failed. Download it";
+  return "";
+}
+
 /**
- * The link to support the Centre: not while the timer runs, and only where it
- * fits under the time without moving it (--fit in timer.css has the size).
+ * The link to support the Centre, or in its place the line that there is a
+ * newer version. Not while the timer runs, and only where it fits under the
+ * time without moving it (--fit in timer.css has the size).
  */
 function renderSupport() {
   const { clientWidth: w, clientHeight: h } = note;
   const digits = 0.72 * Math.min((0.94 * w) / emWide, 320);
   // 25 px for the buttons above, 22 px for the link below.
   const fits = w >= 202 && (h - digits) / 2 >= 22 && h - digits >= 47;
-  support.hidden = !(fits && mark === null && welcome.hidden && settingsPanel.hidden);
+  const shown = fits && mark === null && welcome.hidden && settingsPanel.hidden;
+  const update = updateText();
+  support.hidden = !shown || update !== "";
+  updateLine.hidden = !shown || update === "";
+  // An update opens the app again, so not in the middle of a countdown.
+  settingsUpdate.hidden = update === "" || mark !== null;
+  updateLine.textContent = settingsUpdate.textContent = update;
 }
 new ResizeObserver(renderSupport).observe(note);
 
@@ -388,7 +407,7 @@ customText.addEventListener("input", () => {
   showColor("custom");
 });
 
-/** Only a store build sends the usage count (usage-ping.ts), so only a store build, and dev, has its switch. */
+/** Only a build for release sends the usage count (usage-ping.ts), so only that, and dev, has its switch. */
 const hasUsageCount = startUsagePing(
   import.meta.env.PROD ? import.meta.env.VITE_TIMER_STORE : undefined,
   import.meta.env.DEV,
@@ -753,6 +772,7 @@ async function openWelcome() {
 function closeWelcome() {
   acceptEula();
   void maybeSendUsagePing();
+  void checkForUpdate();
   welcome.classList.remove("ready");
   void resizeNote(readSize())
     .catch(() => {})
@@ -775,6 +795,48 @@ if (import.meta.env.DEV || !eulaAccepted()) {
 } else {
   // Only then show it, so it does not change size in view.
   void resizeNote(readSize()).catch(() => {}).then(showNote);
+}
+
+// --- Updates -------------------------------------------------------------
+
+updateLine.addEventListener("click", () => void installUpdate());
+settingsUpdate.addEventListener("click", () => void installUpdate());
+if (eulaAccepted()) void checkForUpdate();
+window.setInterval(() => {
+  if (eulaAccepted()) void checkForUpdate();
+}, 6 * 3_600_000);
+
+/**
+ * Ask if there is a newer version. Only a copy that is not from a store does
+ * (updates.rs); the others always hear that there is none.
+ */
+async function checkForUpdate() {
+  if (!tauri || update.state === "installing") return;
+  try {
+    const version = await tauri.core.invoke("check_for_update");
+    if (typeof version === "string") update = { state: "found", version };
+    renderSupport();
+  } catch {
+    /* Offline, for example. It asks again later. */
+  }
+}
+
+/** Nothing is downloaded before this click. The app then opens again by itself. */
+async function installUpdate() {
+  if (!tauri || update.state === "installing") return;
+  if (update.state === "failed") {
+    void tauri.core.invoke("open_page", { page: "download" });
+    return;
+  }
+  update = { state: "installing" };
+  renderSupport();
+  try {
+    await tauri.core.invoke("install_update");
+  } catch {
+    // For example, no right to change the app on this computer.
+    update = { state: "failed" };
+    renderSupport();
+  }
 }
 
 // --- Links ---------------------------------------------------------------

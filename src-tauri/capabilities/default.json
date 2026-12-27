@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The timer window: move it, resize it from its edges, quit the app, and open the web pages it links to.",
+  "description": "The timer window: move it, resize it from its edges, quit the app, open the web pages it links to, and update the copies that are not from a store.",
   "windows": [
     "main"
   ],
@@ -11,6 +11,8 @@
     "core:window:allow-set-size",
     "core:window:allow-set-position",
     "allow-quit-timer",
-    "allow-open-page"
+    "allow-open-page",
+    "allow-check-for-update",
+    "allow-install-update"
   ]
 }

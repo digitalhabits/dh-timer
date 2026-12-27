@@ -8,6 +8,8 @@
 
 use tauri::Manager;
 
+mod updates;
+
 #[cfg(target_os = "macos")]
 use tauri_nspanel::{
   CollectionBehavior, ManagerExt, PanelBuilder, PanelLevel, StyleMask, TrackingAreaOptions,
@@ -173,6 +175,7 @@ fn open_page(page: &str) -> Result<(), String> {
     "privacy" => "https://digitalhabits.org/privacy-policy#usage-count",
     "home" => "https://digitalhabits.org",
     "support" => "https://digitalhabits.org/support",
+    "download" => "https://github.com/digitalhabits/dh-timer/releases/latest",
     _ => return Err(format!("no such page: {page}")),
   };
   open_in_browser(url)
@@ -207,11 +210,18 @@ pub fn run() {
 
   builder
     .setup(|app| {
+      #[cfg(feature = "direct")]
+      updates::init(app.handle())?;
       let win = open_timer_window(app.handle())?;
       place_top_right(&win);
       Ok(())
     })
-    .invoke_handler(tauri::generate_handler![quit_timer, open_page])
+    .invoke_handler(tauri::generate_handler![
+      quit_timer,
+      open_page,
+      updates::check_for_update,
+      updates::install_update
+    ])
     .build(tauri::generate_context!())
     .expect("error while running Digital Habits: Timer")
     .run(|_app, _event| {

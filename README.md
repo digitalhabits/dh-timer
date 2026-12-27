@@ -14,8 +14,8 @@ bar and no other windows.
 - Drag the note from any point to move it.
 - Drag the left, right or bottom edge, or a lower corner, to resize it.
 - Click the round button at the top left, or push ⌘Q, to quit.
-- Click the gear at the top right, or push ⌘,, to choose the colour. In the
-  store apps, you can also turn off the anonymous usage count there.
+- Click the gear at the top right, or push ⌘,, to choose the colour. You
+  can also turn off the anonymous usage count there.
 - The first time, agree to the licence agreement on the welcome note.
 - The app opens at the last time you set, or as a stopwatch if that was
   `0`. The first time, it opens at 10 minutes.
@@ -50,6 +50,37 @@ On Windows, with the Windows SDK, run `pnpm app:build:win-store`. It makes
 one MSIX for x64 and one for ARM64 in `for-distribution/`. They are not
 signed: Partner Center signs them on upload. Upload them by hand under
 Packages. The script submits nothing.
+
+### Direct downloads
+
+For people who cannot use a store, for example on a computer that their
+workplace manages.
+
+- `pnpm app:build:direct`, on a Mac, makes one `.dmg` for all Macs.
+- `pnpm app:build:direct:win`, on Windows, makes an installer for x64 and one
+  for ARM64. They install for one person, with no administrator password. Add
+  `-Unsigned` for a test build.
+
+The files are in `for-distribution/`. Their names have no version, so these
+links always lead to the newest published release:
+
+- `https://github.com/digitalhabits/dh-timer/releases/latest/download/Digital-Habits-Timer_mac.dmg`
+- `https://github.com/digitalhabits/dh-timer/releases/latest/download/Digital-Habits-Timer_windows_x64-setup.exe`
+
+These copies ask GitHub if there is a newer version, when they open and every
+six hours. The note then shows "Update to …". Nothing is downloaded before a
+click on it. A store build has no updater in it.
+
+The updater accepts only files that are signed with our key. Make the key
+once, and keep it safe: without it, no installed copy can be updated again.
+
+1. Run `pnpm tauri signer generate -w ~/.tauri/dh-timer-updater.key`.
+2. Put the text of `~/.tauri/dh-timer-updater.key.pub` in
+   `src-tauri/tauri.direct.conf.json`, as `pubkey`.
+
+To release them: Actions → "Release" → Run workflow, with "make" set to
+"downloads-and-draft-release". Read the draft on GitHub, and publish it. The
+head of `.github/workflows/release.yml` lists the secrets.
 
 ### Releasing to both stores
 
