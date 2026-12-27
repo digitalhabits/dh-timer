@@ -114,7 +114,7 @@ try {
             $source = Join-Path $iconDir $from
             if (-not (Test-Path $source)) {
                 Write-Host "  ERROR: missing icon $source" -ForegroundColor Red
-                Write-Host '  Regenerate with: pnpm tauri icon src-tauri/app-icon.svg' -ForegroundColor Yellow
+                Write-Host '  Regenerate with: scripts/make-icons.sh' -ForegroundColor Yellow
                 exit 1
             }
             Copy-Item $source (Join-Path $assets $logos[$from])
