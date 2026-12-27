@@ -1,4 +1,5 @@
 import "./timer.css";
+import { changeCustom, customColors, readColor, saveColor, showColor } from "./colors";
 import { acceptEula, eulaAccepted } from "./eula";
 import { maybeSendUsagePing, readUsagePingEnabled, startUsagePing, writeUsagePingEnabled } from "./usage-ping";
 
@@ -38,9 +39,13 @@ const resetButton = $<HTMLButtonElement>("reset");
 const closeButton = $<HTMLButtonElement>("close");
 const settingsButton = $<HTMLButtonElement>("settings-button");
 const settingsPanel = $<HTMLDivElement>("settings");
+const settingsDone = $<HTMLButtonElement>("settings-done");
 const usageSwitch = $<HTMLInputElement>("usage-ping");
 const usageRow = $<HTMLLabelElement>("usage-row");
 const colors = $<HTMLFieldSetElement>("colors");
+const customRow = $<HTMLDivElement>("custom-colors");
+const customBackground = $<HTMLInputElement>("custom-background");
+const customText = $<HTMLInputElement>("custom-text");
 const support = $<HTMLAnchorElement>("support");
 const welcome = $<HTMLDivElement>("welcome");
 const welcomeBody = $<HTMLDivElement>("welcome-body");
@@ -82,6 +87,8 @@ let heldMs = durationMs;
 let mark: number | null = null;
 let ticker: number | null = null;
 let done = false;
+/** How wide the time is, in em (setChars). */
+let emWide = 3.3;
 
 const isStopwatch = () => durationMs === 0;
 
@@ -150,12 +157,16 @@ function render() {
   renderSupport();
 }
 
-/** The link to support the Centre: not while the timer runs, and only in a note with room for it. */
+/**
+ * The link to support the Centre: not while the timer runs, and only where it
+ * fits under the time without moving it (--fit in timer.css has the size).
+ */
 function renderSupport() {
-  const { offsetWidth: w, offsetHeight: h } = note;
-  const show = mark === null && w >= 204 && h >= 92 && welcome.hidden && settingsPanel.hidden;
-  support.hidden = !show;
-  note.classList.toggle("with-support", show);
+  const { clientWidth: w, clientHeight: h } = note;
+  const digits = 0.72 * Math.min((0.94 * w) / emWide, 320);
+  // 25 px for the buttons above, 22 px for the link below.
+  const fits = w >= 202 && (h - digits) / 2 >= 22 && h - digits >= 47;
+  support.hidden = !(fits && mark === null && welcome.hidden && settingsPanel.hidden);
 }
 new ResizeObserver(renderSupport).observe(note);
 
@@ -306,7 +317,9 @@ function setChars(n: number) {
     wide = ruler.getBoundingClientRect().width / 100;
     if (wide > 0) widths.set(shape, wide);
   }
-  if (wide && wide > 0) note.style.setProperty("--em-wide", wide.toFixed(3));
+  if (!wide) return;
+  emWide = wide;
+  note.style.setProperty("--em-wide", wide.toFixed(3));
 }
 // Measure again once the font is in: the fallback font has other widths.
 void document.fonts.ready.then(() => {
@@ -346,33 +359,33 @@ timeInput.addEventListener("animationend", () => timeInput.classList.remove("inv
 
 // --- Settings ------------------------------------------------------------
 
-const COLORS = ["yellow", "cream", "blue", "green"];
-const COLOR_KEY = "timer.color";
-
-function readColor(): string {
-  try {
-    const saved = localStorage.getItem(COLOR_KEY);
-    if (saved && COLORS.includes(saved)) return saved;
-  } catch {
-    /* No storage: the first color. */
-  }
-  return COLORS[0];
-}
-
-/** The note's color. timer.css has the colors. */
-function showColor(color: string) {
-  document.documentElement.dataset.color = color;
-  for (const input of colors.querySelectorAll("input")) input.checked = input.value === color;
-}
 showColor(readColor());
+
+/** Show which color is chosen, and the two pickers when it is the custom one. */
+function renderColors() {
+  const color = readColor();
+  for (const input of colors.querySelectorAll("input")) input.checked = input.value === color;
+  customRow.hidden = color !== "custom";
+  const { background, text } = customColors();
+  customBackground.value = background;
+  customText.value = text;
+}
+
 colors.addEventListener("change", (e) => {
   const color = (e.target as HTMLInputElement).value;
+  saveColor(color);
   showColor(color);
-  try {
-    localStorage.setItem(COLOR_KEY, color);
-  } catch {
-    /* Not kept for next time. */
-  }
+  renderColors();
+});
+customBackground.addEventListener("input", () => {
+  changeCustom({ background: customBackground.value });
+  showColor("custom");
+  // The text can change with it, from dark to light.
+  customText.value = customColors().text;
+});
+customText.addEventListener("input", () => {
+  changeCustom({ text: customText.value });
+  showColor("custom");
 });
 
 /** Only a store build sends the usage count (usage-ping.ts), so only a store build, and dev, has its switch. */
@@ -382,11 +395,24 @@ const hasUsageCount = startUsagePing(
 );
 usageRow.hidden = !hasUsageCount;
 
+/** The settings need this much room. A smaller note grows for them, and shrinks
+ * back, unless the reader has resized it meanwhile. */
+const SETTINGS_SIZE = { width: 210, height: 100 };
+type Size = { width: number; height: number };
+let grown: { from: Size; to: Size } | null = null;
+
 function openSettings() {
   if (!settingsPanel.hidden) return;
   closeEditor(false);
   usageSwitch.checked = readUsagePingEnabled();
+  renderColors();
   settingsPanel.hidden = false;
+  const { offsetWidth: width, offsetHeight: height } = note;
+  if (width < SETTINGS_SIZE.width || height < SETTINGS_SIZE.height) {
+    const to = { width: Math.max(width, SETTINGS_SIZE.width), height: Math.max(height, SETTINGS_SIZE.height) };
+    grown = { from: { width, height }, to };
+    void resizeNote(to).catch(() => {});
+  }
   note.classList.add("settings-open");
   settingsButton.setAttribute("aria-expanded", "true");
   renderSupport();
@@ -398,6 +424,11 @@ function closeSettings() {
   settingsPanel.hidden = true;
   note.classList.remove("settings-open");
   settingsButton.setAttribute("aria-expanded", "false");
+  if (grown && Math.abs(note.offsetWidth - grown.to.width) <= 2 && Math.abs(note.offsetHeight - grown.to.height) <= 2) {
+    void resizeNote(grown.from).catch(() => {});
+  }
+  grown = null;
+  keepSize();
   render();
 }
 
@@ -406,6 +437,7 @@ settingsButton.addEventListener("click", () => {
   if (settingsPanel.hidden) openSettings();
   else closeSettings();
 });
+settingsDone.addEventListener("click", closeSettings);
 usageSwitch.addEventListener("change", () => writeUsagePingEnabled(usageSwitch.checked));
 settingsPanel.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
@@ -419,6 +451,8 @@ settingsPanel.addEventListener("keydown", (e) => {
 // time is kept, and the timer starts. A time that is not good is dropped.
 // Open settings close.
 window.addEventListener("blur", () => {
+  // The system's color picker is a window of its own. Stay open for it.
+  if (!settingsPanel.hidden && readColor() === "custom") return;
   // macOS: once the window is not the key window, WebKit does not update
   // :hover and :focus-within, so the corner buttons stayed up. Hide them
   // ourselves until the pointer is back on the note.
@@ -436,6 +470,7 @@ const wake = () => note.classList.remove("idle");
 note.addEventListener("pointerenter", wake);
 note.addEventListener("pointermove", wake);
 window.addEventListener("focus", wake);
+note.addEventListener("focusin", wake);
 
 // --- Buttons and keys ----------------------------------------------------
 
@@ -491,7 +526,7 @@ let dragged = false;
 note.addEventListener("pointerdown", (e) => {
   dragged = false;
   if (!tauri || e.button !== 0) return;
-  if ((e.target as HTMLElement).closest(".ctl, .corner, .time-input, .settings-switch, .colors, .support, .welcome a, .welcome input, .welcome label, .welcome button")) return;
+  if ((e.target as HTMLElement).closest(".ctl, .corner, .time-input, .settings-switch, .settings-done, .colors, .custom-colors, .support, .welcome a, .welcome input, .welcome label, .welcome button")) return;
   const x0 = e.clientX;
   const y0 = e.clientY;
   const onMove = (ev: PointerEvent) => {
@@ -651,8 +686,47 @@ if (tauri) STRIPS.forEach((s) => addResizeStrip(s.edge, s.cursor, s.style));
  * in To-Do.
  */
 const WELCOME_WIDTH = 374;
-/** The note's size when the app opens (lib.rs). */
-const NOTE_SIZE = { width: 210, height: 100 };
+/** The note's size until the reader changes it (lib.rs). */
+const NOTE_SIZE: Size = { width: 210, height: 106 };
+const SIZE_KEY = "timer.size";
+
+/** The size the reader last dragged the note to. */
+function readSize(): Size {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SIZE_KEY) || "null") as Partial<Size> | null;
+    const { width, height } = saved ?? {};
+    if (typeof width === "number" && typeof height === "number") {
+      return {
+        width: clamp(width, LIMITS.minWidth - EXTRA.w, LIMITS.maxWidth - EXTRA.w),
+        height: clamp(height, LIMITS.minHeight - EXTRA.h, LIMITS.maxHeight - EXTRA.h),
+      };
+    }
+  } catch {
+    /* No storage, or not ours: the first size. */
+  }
+  return NOTE_SIZE;
+}
+
+/**
+ * Keep the size whenever it changes, from our edges or the system's. Not while
+ * the welcome note or the settings are open: those can make the note larger.
+ */
+let sizeTimer = 0;
+function keepSize() {
+  window.clearTimeout(sizeTimer);
+  sizeTimer = window.setTimeout(() => {
+    if (!welcome.hidden || !settingsPanel.hidden) return;
+    const { offsetWidth: width, offsetHeight: height } = note;
+    const saved = readSize();
+    if (width === saved.width && height === saved.height) return;
+    try {
+      localStorage.setItem(SIZE_KEY, JSON.stringify({ width, height }));
+    } catch {
+      /* Not kept for next time. */
+    }
+  }, 200);
+}
+window.addEventListener("resize", keepSize);
 
 /** Resize the note. Its top right corner, where the app opens, stays put. */
 async function resizeNote(size: { width: number; height: number }) {
@@ -680,7 +754,7 @@ function closeWelcome() {
   acceptEula();
   void maybeSendUsagePing();
   welcome.classList.remove("ready");
-  void resizeNote(NOTE_SIZE)
+  void resizeNote(readSize())
     .catch(() => {})
     .then(() => {
       welcome.hidden = true;
@@ -694,7 +768,14 @@ welcomeAgree.addEventListener("change", () => {
 });
 welcomeContinue.addEventListener("click", closeWelcome);
 
-if (import.meta.env.DEV || !eulaAccepted()) void openWelcome();
+const showNote = () => (document.body.style.visibility = "");
+if (import.meta.env.DEV || !eulaAccepted()) {
+  void openWelcome();
+  showNote();
+} else {
+  // Only then show it, so it does not change size in view.
+  void resizeNote(readSize()).catch(() => {}).then(showNote);
+}
 
 // --- Links ---------------------------------------------------------------
 

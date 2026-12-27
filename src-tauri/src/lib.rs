@@ -18,7 +18,7 @@ const LABEL: &str = "main";
 /// The note, in points. On macOS the clear window is larger than the note,
 /// with room for the note's shadow (timer.css, `note-room`).
 const NOTE_WIDTH: f64 = 210.0;
-const NOTE_HEIGHT: f64 = 100.0;
+const NOTE_HEIGHT: f64 = 106.0;
 #[cfg(target_os = "macos")]
 const ROOM_X: f64 = 20.0;
 #[cfg(target_os = "macos")]

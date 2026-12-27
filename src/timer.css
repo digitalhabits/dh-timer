@@ -10,8 +10,13 @@
   --ink: #1b3d4a;
   --ink-soft: #47616a;
   --accent: #005d53;
-  --button: rgba(255, 254, 245, 0.88);
-  --button-hover: #ffffff;
+  /* Lines and hover shades, see-through. */
+  --tint: 27, 61, 74;
+  /* On the welcome note: text on the button, the checkbox, the logo's hands. */
+  --on-accent: #ffffff;
+  --box: rgba(255, 255, 255, 0.6);
+  --logo: #1e2d3e;
+  --hands: #2b5a78;
   color-scheme: light;
 }
 
@@ -25,8 +30,6 @@
   --glow-bottom: #fff3a0;
   --edge: rgba(190, 165, 60, 0.3);
   --shade: 90, 72, 10;
-  --well: #f2e79e;
-  --well-border: rgba(120, 100, 35, 0.28);
 }
 /* The cream of Mail, To-Do and the icons' tiles. */
 [data-color="cream"] {
@@ -36,8 +39,6 @@
   --glow-bottom: #fbe9dc;
   --edge: rgba(27, 61, 74, 0.16);
   --shade: 40, 42, 44;
-  --well: #ece8e1;
-  --well-border: rgba(27, 61, 74, 0.16);
 }
 /* The blue behind Focus's boat. */
 [data-color="blue"] {
@@ -47,8 +48,6 @@
   --glow-bottom: #cfe3ee;
   --edge: rgba(43, 90, 120, 0.24);
   --shade: 20, 50, 70;
-  --well: #d0dfe7;
-  --well-border: rgba(43, 90, 120, 0.22);
 }
 [data-color="green"] {
   --top: #def0e9;
@@ -57,8 +56,28 @@
   --glow-bottom: #c4e9dc;
   --edge: rgba(0, 93, 83, 0.22);
   --shade: 10, 60, 50;
-  --well: #c6e3d9;
-  --well-border: rgba(0, 93, 83, 0.2);
+}
+/* As the Launcher's icon. */
+[data-color="black"] {
+  --ink: #f4f1ec;
+  --ink-soft: #bfbcb7;
+  --accent: #8fd3c4;
+  --tint: 255, 255, 255;
+  --on-accent: #0d0d0d;
+  --box: rgba(255, 255, 255, 0.08);
+  --logo: #f4f1ec;
+  --hands: #8fbcd6;
+  --top: #0d0d0d;
+  --bottom: #1b1b1b;
+  --glow-top: #1f5449;
+  --glow-bottom: #183b34;
+  --edge: rgba(255, 255, 255, 0.18);
+  --shade: 0, 0, 0;
+  color-scheme: dark;
+}
+/* Custom: colors.ts sets the rest. */
+[data-color="custom"] {
+  --shade: 20, 25, 30;
 }
 
 * {
@@ -91,7 +110,12 @@ body {
   border: 1px solid var(--edge);
   border-radius: 8px;
   overflow: hidden;
-  /* The time grows with the note (cqw, cqh). */
+  /* The note's width sets the size of the time, and its height only the room
+     above and below. So the reader can trim that room without changing the
+     digits, until 8px is left: only then do they get smaller. main.ts measures
+     the digits and sets --em-wide, their width in em. They are 0.72 em tall. */
+  --fit: clamp(16px, min(calc(94cqw / var(--em-wide, 3.3)), calc((100cqh - 16px) / 0.72)), 320px);
+  --size: var(--fit);
   container-type: size;
 }
 
@@ -110,20 +134,20 @@ html.note-room .note {
   align-items: center;
   justify-content: center;
   width: 100%;
-  /* The time gets smaller and moves up when the controls show. */
+  /* The time stays as it is when the controls show, if there is room for
+     both. In a short note it makes way for them. */
   transition: transform 0.18s ease;
 }
 
 .time {
   font: inherit;
-  /* The note's height sets the size. The width only limits it when the
-     digits would touch the sides: main.ts measures the digits and sets
-     --em-wide, their width in em. */
-  font-size: clamp(16px, min(68cqh, calc(94cqw / var(--em-wide, 3.3))), 320px);
+  font-size: var(--size);
   font-weight: 560;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  line-height: 1;
+  /* Close to the digits, so the hover shade stays clear of the buttons above
+     and the support line below. */
+  line-height: 0.78;
   color: var(--ink);
   background: none;
   border: none;
@@ -135,7 +159,7 @@ html.note-room .note {
 }
 
 button.time:hover {
-  background: rgba(27, 61, 74, 0.06);
+  background: rgba(var(--tint), 0.06);
 }
 
 .time-input {
@@ -143,7 +167,7 @@ button.time:hover {
   /* main.ts sets the width to the text, so the line is only under it. */
   width: 5ch;
   max-width: 100%;
-  height: 1.08em;
+  height: 0.9em;
   padding: 0;
   text-align: center;
   background: transparent;
@@ -157,7 +181,7 @@ button.time:hover {
 }
 
 .time-input::selection {
-  background: rgba(0, 93, 83, 0.18);
+  background: rgba(var(--tint), 0.2);
 }
 
 .time-input.invalid {
@@ -191,7 +215,8 @@ button.time:hover {
 /* --- Controls: only while the pointer is on the note -------------------- */
 
 .controls,
-.corner {
+.corner,
+.support {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease;
@@ -199,30 +224,41 @@ button.time:hover {
 
 .note:hover .controls,
 .note:hover .corner,
+.note:hover .support,
 .note:focus-within .controls,
-.note:focus-within .corner {
+.note:focus-within .corner,
+.note:focus-within .support {
   opacity: 1;
   pointer-events: auto;
 }
 
-/* No room under the time in a short note: the controls sit on top of it. */
+/* Restart and play: in the middle of the top row, between close and settings. */
 .controls {
   position: absolute;
-  bottom: 5px;
+  top: 3px;
   left: 50%;
+  z-index: 2;
   transform: translateX(-50%);
   display: flex;
-  gap: 3px;
-  padding: 2px;
-  background: var(--well);
-  border: 1px solid var(--well-border);
-  border-radius: 999px;
-  box-shadow: 0 3px 10px rgba(27, 61, 74, 0.08);
+  gap: 6px;
 }
 
+/* The top row ends at 25px. Below it, the digits get what is left. */
+.note:hover,
+.note:focus-within {
+  --size: min(var(--fit), calc((100cqh - 31px) / 0.72));
+}
+.note.editing,
+.note.idle {
+  --size: var(--fit);
+}
+/* Only here: the digits must not lag behind while the note is resized. */
+.note:hover .time {
+  transition: background 0.15s ease, color 0.3s ease, font-size 0.18s ease;
+}
 .note:hover .face,
 .note:focus-within .face {
-  transform: translateY(-20cqh) scale(0.6);
+  transform: translateY(max(0px, calc(25px - 50cqh + 0.36 * var(--size))));
 }
 .note.editing .face,
 .note.idle .face {
@@ -230,12 +266,14 @@ button.time:hover {
 }
 /* The window lost focus (main.ts): hide the controls at once. */
 .note.idle .controls,
-.note.idle .corner {
+.note.idle .corner,
+.note.idle .support {
   opacity: 0;
   pointer-events: none;
   transition: none;
 }
-.note.editing .controls {
+.note.editing .controls,
+.note.editing .support {
   opacity: 0;
   pointer-events: none;
 }
@@ -244,17 +282,17 @@ button.time:hover {
   display: grid;
   place-items: center;
   width: 24px;
-  height: 24px;
+  height: 20px;
   padding: 0;
   border: none;
-  border-radius: 999px;
-  background: var(--button);
-  color: var(--ink);
+  border-radius: 6px;
+  background: none;
+  color: var(--ui, var(--ink));
   cursor: pointer;
 }
 .ctl:hover,
 .ctl:focus-visible {
-  background: var(--button-hover);
+  background: rgba(var(--tint), 0.1);
 }
 .ctl:focus-visible,
 .corner:focus-visible {
@@ -266,8 +304,8 @@ button.time:hover {
   cursor: default;
 }
 .ctl svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.4;
@@ -302,7 +340,7 @@ button.time:hover {
   border: none;
   border-radius: 6px;
   background: none;
-  color: var(--ink-soft);
+  color: var(--ui-soft, var(--ink-soft));
   cursor: pointer;
 }
 .corner svg {
@@ -333,7 +371,7 @@ button.time:hover {
 }
 .settings-button:hover,
 .settings-button[aria-expanded="true"] {
-  color: var(--ink);
+  color: var(--ui, var(--ink));
 }
 .settings-button svg {
   width: 15px;
@@ -351,8 +389,8 @@ button.time:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 14px 4px 8px;
+  gap: 9px;
+  padding: 10px 4px 8px;
   font-size: 12px;
   font-weight: 500;
   color: var(--ink-soft);
@@ -361,7 +399,10 @@ button.time:hover {
   display: none;
 }
 
-/* The panel takes the place of the time and the controls. */
+/* The panel takes the place of the time and the controls. The close button
+   goes too: there it looks as if it closes the settings, but it quits. Done
+   is where the gear was. */
+.note.settings-open .corner,
 .note.settings-open .face,
 .note.settings-open .controls {
   visibility: hidden;
@@ -371,14 +412,14 @@ button.time:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--ink);
+  color: var(--ui, var(--ink));
   cursor: pointer;
 }
 .settings-switch input {
   width: 14px;
   height: 14px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--ui, var(--accent));
   cursor: pointer;
 }
 .settings-switch input:focus-visible {
@@ -386,14 +427,37 @@ button.time:hover {
   outline-offset: 1px;
 }
 
+.settings-done {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  padding: 3px 7px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  line-height: 14px;
+  color: var(--ui, var(--accent));
+  cursor: pointer;
+}
+.settings-done:hover {
+  background: rgba(var(--tint), 0.08);
+}
+.settings-done:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
 .settings-switch[hidden] {
   display: none;
 }
 
+/* To the left, with Done beside them. */
 .colors {
   display: flex;
-  gap: 9px;
-  margin: 0;
+  align-self: flex-start;
+  gap: 5px;
+  margin: 0 0 0 8px;
   padding: 0;
   border: none;
 }
@@ -403,7 +467,7 @@ button.time:hover {
   width: 20px;
   height: 20px;
   margin: 0;
-  border: 1px solid rgba(27, 61, 74, 0.28);
+  border: 1px solid rgba(var(--tint), 0.3);
   border-radius: 999px;
   cursor: pointer;
 }
@@ -411,13 +475,56 @@ button.time:hover {
 .colors input[value="cream"] { background: #faf8f5; }
 .colors input[value="blue"] { background: #cfe0ea; }
 .colors input[value="green"] { background: #c0e4d8; }
+.colors input[value="black"] { background: #0d0d0d; }
+.colors input[value="custom"] {
+  background: conic-gradient(#e58a7b, #f0c674, #a9cf8f, #7cc4bd, #86aee0, #bb95d6, #e58a7b);
+}
 .colors input:checked {
-  box-shadow: 0 0 0 2px var(--bottom), 0 0 0 3.5px var(--accent);
+  box-shadow: 0 0 0 2px var(--bottom), 0 0 0 3.5px var(--ui, var(--accent));
 }
 .colors input:focus-visible {
-  outline: 2.5px solid var(--accent);
+  outline: 2.5px solid var(--ui, var(--accent));
   outline-offset: 2px;
   box-shadow: none;
+}
+
+.custom-colors {
+  display: flex;
+  gap: 14px;
+}
+.custom-colors[hidden] {
+  display: none;
+}
+.custom-colors label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ui, var(--ink));
+  cursor: pointer;
+}
+.custom-colors input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 26px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(var(--tint), 0.45);
+  border-radius: 6px;
+  background: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+.custom-colors input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.custom-colors input::-webkit-color-swatch {
+  border: none;
+  border-radius: 0;
+}
+.custom-colors input:focus-visible {
+  outline: 2px solid var(--ui, var(--accent));
+  outline-offset: 1px;
 }
 
 .visually-hidden {
@@ -428,20 +535,14 @@ button.time:hover {
   clip-path: inset(50%);
 }
 
-/* --- Support: a line under the time while the timer does not run -------- */
+/* --- Support: a line at the bottom while the timer does not run --------- */
 
-/* The time and the controls move up for it. */
-.note.with-support {
-  padding-bottom: 17px;
-}
-.note.with-support .controls {
-  bottom: 23px;
-}
-
+/* It shows with the controls, on hover. */
 .support {
   position: absolute;
   bottom: 5px;
   left: 50%;
+  z-index: 2;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -450,7 +551,7 @@ button.time:hover {
   font-weight: 500;
   line-height: 14px;
   white-space: nowrap;
-  color: var(--ink-soft);
+  color: var(--ui-soft, var(--ink-soft));
   text-decoration: none;
   cursor: pointer;
 }
@@ -458,7 +559,7 @@ button.time:hover {
   display: none;
 }
 .support:hover {
-  color: var(--ink);
+  color: var(--ui, var(--ink));
   text-decoration: underline;
 }
 .support:focus-visible {
@@ -471,12 +572,12 @@ button.time:hover {
   width: 11px;
   height: 11px;
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--ui, var(--accent));
   stroke-width: 2.4;
   stroke-linejoin: round;
 }
 .support:hover svg {
-  fill: var(--accent);
+  fill: var(--ui, var(--accent));
 }
 
 /* --- Welcome: shown once, over the whole note --------------------------- */
@@ -497,6 +598,14 @@ button.time:hover {
   display: none;
 }
 
+/* The text color could be anything. Here it has to be readable. */
+[data-color="custom"] .welcome {
+  --ink: var(--ui);
+  --ink-soft: var(--ui-soft);
+  --accent: var(--ui);
+  color: var(--ink);
+}
+
 /* main.ts sets the width, and makes the note as high as this. No max-width:
    it is measured while the window is still small. */
 .welcome-body {
@@ -513,7 +622,8 @@ button.time:hover {
   gap: 0.26em;
   font-size: 44px;
 }
-.welcome-heading img {
+.welcome-heading svg {
+  flex: none;
   height: 1.18em;
 }
 .welcome h1 {
@@ -560,7 +670,7 @@ button.time:hover {
 .welcome-about {
   margin-top: 22px;
   padding-bottom: 20px;
-  border-bottom: 1px solid rgba(var(--shade), 0.16);
+  border-bottom: 1px solid rgba(var(--tint), 0.16);
 }
 .welcome-about h2:first-child {
   margin-top: 0;
@@ -582,9 +692,9 @@ button.time:hover {
   width: 24px;
   height: 24px;
   margin: 0;
-  border: 1.5px solid rgba(27, 61, 74, 0.45);
+  border: 1.5px solid rgba(var(--tint), 0.45);
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.6) center / 16px no-repeat;
+  background: var(--box);
   cursor: pointer;
 }
 .welcome-agree:hover input {
@@ -593,7 +703,15 @@ button.time:hover {
 .welcome-agree input:checked {
   border-color: var(--accent);
   background-color: var(--accent);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8'/%3E%3C/svg%3E");
+}
+.welcome-agree input:checked::before {
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8'/%3E%3C/svg%3E") center / 16px no-repeat;
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--on-accent);
+  -webkit-mask: var(--tick);
+  mask: var(--tick);
 }
 .welcome-continue {
   display: block;
@@ -603,7 +721,7 @@ button.time:hover {
   border: none;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 560;
   cursor: pointer;
