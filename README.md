@@ -71,12 +71,12 @@ These copies ask GitHub if there is a newer version, when they open and every
 six hours. The note then shows "Update to …". Nothing is downloaded before a
 click on it. A store build has no updater in it.
 
-The updater accepts only files that are signed with our key. Make the key
-once, and keep it safe: without it, no installed copy can be updated again.
-
-1. Run `pnpm tauri signer generate -w ~/.tauri/dh-timer-updater.key`.
-2. Put the text of `~/.tauri/dh-timer-updater.key.pub` in
-   `src-tauri/tauri.direct.conf.json`, as `pubkey`.
+The updater accepts only files that are signed with our key. Its public half
+is `pubkey` in `src-tauri/tauri.direct.conf.json`. The private half and its
+password are in `~/.tauri/dh-timer-updater.key` and
+`~/.tauri/dh-timer-updater.key.password` on the maintainer's Mac, and are
+never committed. Do not make a new key: copies that are already installed
+would refuse every later update.
 
 To release them: Actions → "Release" → Run workflow, with "make" set to
 "downloads-and-draft-release". Read the draft on GitHub, and publish it. The
