@@ -7,6 +7,16 @@ start with `[macos]` or `[windows]` when only one system has the change.
 Write for people who use the app, in plain sentences, as in To-Do's
 changelog-style.md.
 
+## v0.3.1
+
+This update changes the publisher name on the Windows download.
+
+### Timer
+
+- [windows] The Windows download is now signed by Centre for Digital Habits
+  CIC, our current name. Before, Windows showed our former name, Reduce
+  Digital Distraction Ltd.
+
 ## v0.3.0
 
 This update lets you choose the colour and size of your timer.
